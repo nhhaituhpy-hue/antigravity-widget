@@ -251,14 +251,14 @@
 
   .account-pills {
     flex: 1;
+    min-width: 0;
     display: flex;
     align-items: center;
-    gap: 5px;
-    overflow-x: auto;
-    scrollbar-width: none;
+    flex-wrap: wrap;
+    gap: 4px;
+    overflow: visible;
     padding: 1px 0;
   }
-  .account-pills::-webkit-scrollbar { display: none; }
 
   .pill {
     display: inline-flex;
@@ -289,6 +289,11 @@
     border-style: dashed;
     color: var(--accent);
     background: rgba(56, 189, 248, 0.06);
+  }
+  .cred-key {
+    color: var(--green, #34d399);
+    font-size: 10px;
+    line-height: 1;
   }
   .pill.add-pill:hover {
     background: rgba(56, 189, 248, 0.16);
@@ -887,7 +892,7 @@ function renderCompactBody() {
         <div class="compact-acc-center">
           <div class="compact-acc-name">
             ${acc ? esc(acc.label || acc.email) : 'Chưa đăng nhập'}
-            ${acc ? `<span class="badge ${live ? 'badge-live' : 'badge-cached'}" style="margin-left:4px;">${live ? 'LIVE' : 'CACHE'}</span>` : ''}
+            ${acc ? `<span class="badge ${live ? 'badge-live' : 'badge-cached'}" style="margin-left:4px;${(!live && acc.has_credential) ? 'cursor:pointer;' : ''}" ${(!live && acc.has_credential) ? `title="Chuyển phiên tức thì (không cần trình duyệt)" onclick="window.switchAccountOAuth('${esc(acc.email)}')"` : ''}>${live ? 'LIVE' : (acc.has_credential ? 'CACHE ⇄' : 'CACHE')}</span>` : ''}
           </div>
         </div>
         <button class="nav-arrow" title="Tài khoản tiếp" ${multi ? '' : 'disabled'} onclick="cycleAcc(1)">›</button>
@@ -955,10 +960,12 @@ function renderSwitcherBar() {
     const isSel = viewMode === 'detail' && selected && acc.email.toLowerCase() === selected.email.toLowerCase();
     const h = accountHealth(acc);
     const liveMark = isActiveEmail(acc.email) ? '● ' : '';
+    const keyMark = acc.has_credential ? '<span class="cred-key" title="Đã lưu phiên OAuth — chuyển không cần trình duyệt">⚿</span>' : '';
     return `
       <button class="pill ${isSel ? 'selected' : ''}" title="${esc(acc.email)}" onclick="selectAcc('${esc(acc.email)}')">
         <span class="health-dot h-${h}"></span>
         <span>${esc(acc.label || acc.email)}</span>
+        ${keyMark}
         ${liveMark ? '<span style="color:var(--green);font-size:8px;">●</span>' : ''}
       </button>
     `;
@@ -1090,9 +1097,13 @@ function renderAccountDetail(acc) {
       </div>
       ${!live ? `
         <div class="switch-callout">
-          <span>Đang xem bản lưu · bấm để đăng nhập OAuth & cập nhật live</span>
-          <button class="btn btn-sm btn-primary" title="Mở trình duyệt đăng nhập Google OAuth sang tài khoản này và đồng bộ quota thật" ${state.is_auth_flow ? 'disabled' : ''} onclick="window.switchAccountOAuth('${esc(acc.email)}')">
-            Đổi phiên (OAuth) ⇄
+          <span>${acc.has_credential
+            ? 'Phiên đăng nhập đã lưu · chuyển tức thì, không mở trình duyệt'
+            : 'Chưa lưu phiên · sẽ mở trình duyệt đăng nhập một lần'}</span>
+          <button class="btn btn-sm btn-primary" title="${acc.has_credential
+            ? 'Khôi phục phiên OAuth đã lưu và đồng bộ quota thật (không mở trình duyệt)'
+            : 'Mở trình duyệt đăng nhập Google OAuth sang tài khoản này và đồng bộ quota thật'}" ${state.is_auth_flow ? 'disabled' : ''} onclick="window.switchAccountOAuth('${esc(acc.email)}')">
+            ${acc.has_credential ? 'Chuyển ngay ⇄' : 'Đăng nhập & chuyển ⇄'}
           </button>
         </div>
       ` : ''}

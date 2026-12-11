@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	_ "embed"
 	"encoding/json"
@@ -229,7 +230,11 @@ func (a *App) bindFunctions() {
 	_ = a.wv.Bind("switchAccountOAuth", func(targetEmail string) {
 		msg := "Đang mở trình duyệt để đăng nhập tài khoản khác..."
 		if targetEmail != "" {
-			msg = fmt.Sprintf("Đang chuyển sang %s — hãy chọn tài khoản này trên trình duyệt...", targetEmail)
+			if a.store.HasCredential(targetEmail) {
+				msg = fmt.Sprintf("Đang chuyển sang %s — dùng phiên đã lưu, không mở trình duyệt...", targetEmail)
+			} else {
+				msg = fmt.Sprintf("Đang chuyển sang %s — hãy chọn tài khoản này trên trình duyệt...", targetEmail)
+			}
 		}
 		go a.runOAuthFlow(targetEmail, msg)
 	})
@@ -326,8 +331,15 @@ func (a *App) snapshot() AppSnapshot {
 	lastErr := a.lastError
 	a.mu.Unlock()
 
+	state := a.store.GetState()
+	// Never hand the sealed refresh token to the webview; expose a boolean flag.
+	for i := range state.Accounts {
+		state.Accounts[i].HasCredential = state.Accounts[i].Credential != ""
+		state.Accounts[i].Credential = ""
+	}
+
 	return AppSnapshot{
-		PersistedState: a.store.GetState(),
+		PersistedState: state,
 		AgyInstalled:   a.agy.Installed(),
 		AgyPath:        a.agy.BinPath(),
 		AgyVersion:     a.agy.Version(),
@@ -461,6 +473,92 @@ func (a *App) SyncNow() {
 	}
 
 	a.store.UpsertActiveSync(auth.Email, auth.Method, groups, credits, syncErr)
+
+	// Refresh the saved keyring token: agy rewrites it whenever it refreshes
+	// the access token, so keep our copy in sync with the live session.
+	a.captureActiveCredential(auth.Email)
+}
+
+// waitForSyncIdle blocks until no sync is running (or ctx expires).
+func (a *App) waitForSyncIdle(ctx context.Context) {
+	ticker := time.NewTicker(100 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		a.mu.Lock()
+		busy := a.isSyncing
+		a.mu.Unlock()
+		if !busy {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+// captureActiveCredential saves agy's current keyring token for email, so the
+// account can be re-activated later without a browser login.
+func (a *App) captureActiveCredential(email string) {
+	if email == "" {
+		return
+	}
+	blob, err := readAgyCredential()
+	if err != nil || len(blob) == 0 {
+		return
+	}
+	if got := credentialEmail(blob); got != "" && !strings.EqualFold(got, email) {
+		return
+	}
+	// Skip the write when the live blob is unchanged (agy only rewrites it on
+	// token refresh), so state.json is not rewritten on every sync.
+	if existing := a.store.CredentialFor(email); len(existing) > 0 {
+		if prev, err := unprotectSecret(existing); err == nil && bytes.Equal(prev, blob) {
+			return
+		}
+	}
+	sealed, err := protectSecret(blob)
+	if err != nil {
+		return
+	}
+	a.store.SaveCredential(email, sealed)
+}
+
+// switchToStoredCredential restores the saved keyring blob for email and checks
+// that agy now reports that account. Returns false when there is no usable
+// credential (never logged in with this build, or the refresh token was revoked).
+func (a *App) switchToStoredCredential(ctx context.Context, email string) bool {
+	sealed := a.store.CredentialFor(email)
+	if len(sealed) == 0 {
+		return false
+	}
+	blob, err := unprotectSecret(sealed)
+	if err != nil || len(blob) == 0 {
+		return false
+	}
+	if got := credentialEmail(blob); got != "" && !strings.EqualFold(got, email) {
+		return false
+	}
+
+	backup, _ := readAgyCredential()
+	if err := writeAgyCredential(blob); err != nil {
+		return false
+	}
+
+	status, err := a.agy.GetAuthStatus(ctx)
+	if err == nil && status.SignedIn && strings.EqualFold(status.Email, email) {
+		return true
+	}
+
+	// The saved credential was rejected (expired/revoked). Put the previous one
+	// back so the widget does not leave agy signed out unexpectedly.
+	if len(backup) > 0 {
+		_ = writeAgyCredential(backup)
+	} else {
+		_ = deleteAgyCredential()
+	}
+	return false
 }
 
 func (a *App) runOAuthFlow(targetEmail, message string) {
@@ -492,6 +590,38 @@ func (a *App) runOAuthFlow(targetEmail, message string) {
 		a.lastError = "Không tìm thấy agy CLI trên máy."
 		a.mu.Unlock()
 		return
+	}
+
+	// A sync in flight would race with the credential swap (it could write the
+	// previous account back). isAuthFlow is already set, so no new sync starts.
+	a.waitForSyncIdle(ctx)
+
+	// Fast path: reuse the OAuth credential captured on the first login so
+	// switching between saved accounts never opens a browser.
+	if targetEmail != "" {
+		a.mu.Lock()
+		a.authMessage = fmt.Sprintf("Đang chuyển phiên sang %s (không cần trình duyệt)...", targetEmail)
+		a.mu.Unlock()
+		a.pushStateToUI()
+
+		if a.switchToStoredCredential(ctx, targetEmail) {
+			a.store.SelectAccount(targetEmail)
+			a.captureActiveCredential(targetEmail)
+			a.mu.Lock()
+			a.isAuthFlow = false
+			a.authMessage = ""
+			a.authCancel = nil
+			a.mu.Unlock()
+			a.SyncNow()
+			return
+		}
+		if ctx.Err() != nil {
+			return
+		}
+		a.mu.Lock()
+		a.authMessage = fmt.Sprintf("Phiên đã lưu của %s không dùng được — mở trình duyệt để đăng nhập lại...", targetEmail)
+		a.mu.Unlock()
+		a.pushStateToUI()
 	}
 
 	// Check current active account; if already signed in as someone else (or adding new), log out first.
@@ -532,6 +662,7 @@ func (a *App) runOAuthFlow(targetEmail, message string) {
 	if err == nil && newStatus.SignedIn {
 		a.store.UpsertActiveSync(newStatus.Email, newStatus.Method, nil, CreditsInfo{}, "")
 		a.store.SelectAccount(newStatus.Email)
+		a.captureActiveCredential(newStatus.Email)
 	}
 
 	a.mu.Lock()

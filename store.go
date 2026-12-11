@@ -38,6 +38,12 @@ type AccountProfile struct {
 	Groups     []QuotaGroup `json:"groups,omitempty"`
 	Credits    CreditsInfo  `json:"credits"`
 	SyncError  string       `json:"sync_error,omitempty"`
+	// Credential holds the DPAPI-sealed agy keyring blob (base64) captured after
+	// the first OAuth login, so switching accounts never needs the browser.
+	Credential  string `json:"credential,omitempty"`
+	CredSavedAt string `json:"cred_saved_at,omitempty"`
+	// HasCredential is derived; the sealed blob itself never reaches the UI.
+	HasCredential bool `json:"has_credential,omitempty"`
 }
 
 type WidgetSettings struct {
@@ -122,6 +128,9 @@ func (s *Store) load() {
 	}
 	if loaded.Accounts == nil {
 		loaded.Accounts = []AccountProfile{}
+	}
+	for i := range loaded.Accounts {
+		loaded.Accounts[i].HasCredential = loaded.Accounts[i].Credential != ""
 	}
 	s.state = loaded
 }
@@ -228,6 +237,41 @@ func (s *Store) UpsertActiveSync(email, authMethod string, groups []QuotaGroup, 
 		s.state.SelectedEmail = email
 	}
 	s.saveLocked()
+}
+
+// SaveCredential stores the DPAPI-sealed keyring blob for an account.
+func (s *Store) SaveCredential(email string, sealed []byte) {
+	email = strings.TrimSpace(email)
+	if email == "" || len(sealed) == 0 {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.state.Accounts {
+		if strings.EqualFold(s.state.Accounts[i].Email, email) {
+			s.state.Accounts[i].Credential = encodeSecret(sealed)
+			s.state.Accounts[i].CredSavedAt = time.Now().UTC().Format(time.RFC3339)
+			s.state.Accounts[i].HasCredential = true
+			s.saveLocked()
+			return
+		}
+	}
+}
+
+// CredentialFor returns the sealed keyring blob saved for an account.
+func (s *Store) CredentialFor(email string) []byte {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	for i := range s.state.Accounts {
+		if strings.EqualFold(s.state.Accounts[i].Email, email) {
+			return decodeSecret(s.state.Accounts[i].Credential)
+		}
+	}
+	return nil
+}
+
+func (s *Store) HasCredential(email string) bool {
+	return len(s.CredentialFor(email)) > 0
 }
 
 func (s *Store) SetActiveEmail(email string) {
