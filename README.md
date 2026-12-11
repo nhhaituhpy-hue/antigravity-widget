@@ -14,10 +14,11 @@ Desktop widget siêu nhẹ viết bằng **Go** (`~3.6 MB`, không cần cài th
    - Hiển thị đồng hồ đếm ngược thời gian reset trực tiếp (tự báo khi đã đến giờ reset).
    - Đọc số dư **AI Credits** từ `agy -p "/credits" --output-format json` và nút mở trang quản lý/nâng cấp.
 
-3. **Fast-Switch giữa các tài khoản**
+3. **Fast-Switch giữa các tài khoản (không cần trình duyệt)**
    - Thanh tab tài khoản + nút mũi tên `‹` / `›` (hoặc phím tắt `Alt + ←` / `Alt + →`) để chuyển xem nhanh quota của từng tài khoản ngay lập tức.
    - Tab **Tất cả** để so sánh quota của mọi tài khoản cùng lúc.
-   - Nút **Đổi phiên (OAuth) ⇄** khi xem tài khoản đã lưu để chuyển `agy` sang tài khoản đó qua Google OAuth chính chủ và đồng bộ quota trực tiếp.
+   - Sau lần đăng nhập OAuth đầu tiên, credential của `agy` (Windows Credential Manager, target `gemini:antigravity`) được trích xuất, niêm phong bằng DPAPI và lưu kèm tài khoản. Nút **Chuyển ngay ⇄** chỉ cần ghi lại credential đó rồi đồng bộ quota — **không mở trình duyệt**. Tab có biểu tượng ⚿ là tài khoản đã lưu phiên; ở compact mode badge **CACHE ⇄** bấm được để chuyển tức thì.
+   - Nếu credential bị thu hồi/hết hạn, widget tự khôi phục credential cũ và quay lại luồng OAuth một lần.
 
 4. **Trải nghiệm Desktop Widget trên Windows**
    - Kéo thả tự do trên màn hình desktop, tự nhớ vị trí cửa sổ.
@@ -27,12 +28,21 @@ Desktop widget siêu nhẹ viết bằng **Go** (`~3.6 MB`, không cần cài th
 
 ## Cách chạy
 
-Mở trực tiếp file:
+Shortcut **AGY Quota Widget** trên Desktop trỏ tới bản đã cài:
+`%LOCALAPPDATA%\AgyWidget\AgyWidget.exe`
+
+## Build & deploy
+
+Chạy một lệnh — script tự `go vet`, `go test`, build, tắt app đang chạy, copy bản mới vào
+`%LOCALAPPDATA%\AgyWidget` (nơi shortcut trỏ tới) và khởi động lại:
+
 ```powershell
-.\AgyWidget.exe
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-## Tự biên dịch lại từ mã nguồn
+Tùy chọn: `-NoRestart` (chỉ build + deploy), `-SkipTests` (bỏ qua vet/test).
+
+Build tay (không deploy) nếu cần:
 
 ```powershell
 go build -ldflags="-H=windowsgui -s -w" -o AgyWidget.exe .
@@ -40,5 +50,7 @@ go build -ldflags="-H=windowsgui -s -w" -o AgyWidget.exe .
 
 ## Dữ liệu lưu trữ
 
-File cấu hình và lịch sử snapshot quota được lưu tại:
+File cấu hình, credential và lịch sử snapshot quota được lưu tại:
 `%APPDATA%\AgyWidget\state.json`
+
+Credential của từng tài khoản được niêm phong bằng DPAPI (gắn với user + máy hiện tại) trước khi ghi xuống file, nên copy `state.json` sang máy khác là vô dụng.
