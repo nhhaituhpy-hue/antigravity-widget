@@ -1,0 +1,1363 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AGY Quota Widget</title>
+<style>
+  :root {
+    --bg: #0b101b;
+    --bg-elev: #121a2b;
+    --bg-card: rgba(20, 29, 47, 0.92);
+    --bg-hover: rgba(34, 48, 76, 0.9);
+    --border: rgba(148, 163, 184, 0.14);
+    --border-strong: rgba(96, 165, 250, 0.35);
+    --text: #eef2ff;
+    --text-muted: #94a3b8;
+    --text-dim: #64748b;
+    --accent: #38bdf8;
+    --accent-2: #818cf8;
+    --green: #34d399;
+    --amber: #fbbf24;
+    --red: #fb7185;
+    --radius: 12px;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+    font-size: 12.5px;
+    line-height: 1.4;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background:
+      radial-gradient(120% 60% at 10% 0%, rgba(56, 189, 248, 0.12), transparent 55%),
+      radial-gradient(90% 50% at 95% 5%, rgba(129, 140, 248, 0.12), transparent 55%),
+      var(--bg);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+
+  /* Title Bar */
+  .titlebar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 10px 7px 12px;
+    background: rgba(15, 23, 42, 0.72);
+    border-bottom: 1px solid var(--border);
+    cursor: grab;
+    flex-shrink: 0;
+  }
+  .titlebar:active { cursor: grabbing; }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+  }
+  .brand-icon {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.55));
+  }
+  .brand-title {
+    font-weight: 700;
+    font-size: 12.5px;
+    letter-spacing: 0.2px;
+    background: linear-gradient(90deg, #e0f2fe, #c7d2fe);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    white-space: nowrap;
+  }
+  .live-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    padding: 1.5px 6px;
+    border-radius: 999px;
+    background: rgba(52, 211, 153, 0.14);
+    color: var(--green);
+    border: 1px solid rgba(52, 211, 153, 0.28);
+  }
+  .live-pill.offline {
+    background: rgba(251, 191, 36, 0.14);
+    color: var(--amber);
+    border-color: rgba(251, 191, 36, 0.32);
+    cursor: pointer;
+  }
+  .live-pill.offline:hover {
+    background: rgba(251, 191, 36, 0.24);
+  }
+  .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .live-pill:not(.offline) .dot {
+    box-shadow: 0 0 6px var(--green);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .win-actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+  .icon-btn {
+    width: 24px;
+    height: 24px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+  .icon-btn:hover {
+    background: rgba(148, 163, 184, 0.14);
+    color: var(--text);
+  }
+  .icon-btn.active {
+    background: rgba(56, 189, 248, 0.18);
+    color: var(--accent);
+  }
+  .icon-btn.danger:hover {
+    background: rgba(251, 113, 133, 0.22);
+    color: #fda4af;
+  }
+  .icon-btn svg {
+    width: 13.5px;
+    height: 13.5px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* Main body */
+  .body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .body::-webkit-scrollbar { width: 5px; }
+  .body::-webkit-scrollbar-track { background: transparent; }
+  .body::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.22); border-radius: 99px; }
+
+  /* Banners */
+  .banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    font-size: 11.5px;
+  }
+  .banner.info {
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    color: #bae6fd;
+  }
+  .banner.warn {
+    background: rgba(251, 191, 36, 0.11);
+    border: 1px solid rgba(251, 191, 36, 0.3);
+    color: #fde68a;
+  }
+  .banner.error {
+    background: rgba(251, 113, 133, 0.12);
+    border: 1px solid rgba(251, 113, 133, 0.3);
+    color: #fecdd3;
+  }
+  .banner-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .spinner {
+    width: 13px;
+    height: 13px;
+    border: 2px solid rgba(56, 189, 248, 0.25);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.75s linear infinite;
+    flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Fast-switch bar */
+  .switcher-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .nav-arrow {
+    width: 24px;
+    height: 26px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: all 0.15s;
+  }
+  .nav-arrow:hover:not(:disabled) {
+    border-color: var(--border-strong);
+    color: var(--text);
+    background: var(--bg-hover);
+  }
+  .nav-arrow:disabled { opacity: 0.35; cursor: default; }
+
+  .account-pills {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 1px 0;
+  }
+  .account-pills::-webkit-scrollbar { display: none; }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text-muted);
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s;
+    flex-shrink: 0;
+  }
+  .pill:hover {
+    border-color: rgba(148, 163, 184, 0.3);
+    color: var(--text);
+  }
+  .pill.selected {
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(129, 140, 248, 0.22));
+    border-color: rgba(56, 189, 248, 0.52);
+    color: #f8fafc;
+  }
+  .pill.add-pill {
+    border-style: dashed;
+    color: var(--accent);
+    background: rgba(56, 189, 248, 0.06);
+  }
+  .pill.add-pill:hover {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: var(--accent);
+  }
+  .health-dot {
+    width: 6.5px;
+    height: 6.5px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .h-good { background: var(--green); box-shadow: 0 0 5px rgba(52, 211, 153, 0.6); }
+  .h-warn { background: var(--amber); box-shadow: 0 0 5px rgba(251, 191, 36, 0.5); }
+  .h-low  { background: var(--red);   box-shadow: 0 0 5px rgba(251, 113, 133, 0.5); }
+  .h-none { background: var(--text-dim); }
+
+  /* Card */
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 11px;
+  }
+
+  .account-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .acc-identity {
+    min-width: 0;
+    flex: 1;
+  }
+  .acc-name-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .acc-label {
+    font-weight: 700;
+    font-size: 13px;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .badge {
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 5px;
+    letter-spacing: 0.3px;
+    flex-shrink: 0;
+  }
+  .badge-live {
+    background: rgba(52, 211, 153, 0.16);
+    color: var(--green);
+    border: 1px solid rgba(52, 211, 153, 0.32);
+  }
+  .badge-cached {
+    background: rgba(251, 191, 36, 0.14);
+    color: var(--amber);
+    border: 1px solid rgba(251, 191, 36, 0.28);
+  }
+  .acc-email {
+    font-size: 11px;
+    color: var(--text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    margin-top: 1px;
+  }
+  .acc-meta {
+    font-size: 10.5px;
+    color: var(--text-dim);
+    margin-top: 2px;
+  }
+  .acc-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .btn {
+    border: 1px solid var(--border);
+    background: rgba(30, 41, 59, 0.85);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 5px 9px;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .btn:hover:not(:disabled) {
+    background: var(--bg-hover);
+    border-color: rgba(148, 163, 184, 0.32);
+  }
+  .btn:disabled { opacity: 0.45; cursor: default; }
+  .btn-primary {
+    background: linear-gradient(135deg, #0284c7, #4f46e5);
+    border-color: rgba(125, 211, 252, 0.35);
+    color: #fff;
+  }
+  .btn-primary:hover:not(:disabled) {
+    filter: brightness(1.12);
+    border-color: rgba(125, 211, 252, 0.6);
+  }
+  .btn-danger {
+    background: rgba(225, 29, 72, 0.16);
+    border-color: rgba(251, 113, 133, 0.35);
+    color: #fda4af;
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: rgba(225, 29, 72, 0.28);
+  }
+  .btn-sm { padding: 3.5px 8px; font-size: 11px; }
+
+  .switch-callout {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .switch-callout span {
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  /* Quota Groups */
+  .group-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .group-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .group-title {
+    font-weight: 700;
+    font-size: 12px;
+    color: #e2e8f0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .group-models {
+    font-size: 10.5px;
+    color: var(--text-dim);
+    margin-top: -4px;
+    line-height: 1.35;
+  }
+
+  .bucket {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .bucket-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .bucket-name {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    font-weight: 500;
+  }
+  .bucket-right {
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+  }
+  .bucket-reset {
+    font-size: 10.5px;
+    color: var(--text-dim);
+  }
+  .bucket-reset.ready {
+    color: var(--green);
+    font-weight: 600;
+  }
+  .bucket-pct {
+    font-family: "Cascadia Code", "Consolas", monospace;
+    font-size: 12px;
+    font-weight: 700;
+    min-width: 34px;
+    text-align: right;
+  }
+
+  .bar-track {
+    width: 100%;
+    height: 7px;
+    background: rgba(15, 23, 42, 0.9);
+    border-radius: 999px;
+    overflow: hidden;
+    border: 1px solid rgba(148, 163, 184, 0.08);
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .fill-good { background: linear-gradient(90deg, #0ea5e9, #34d399); }
+  .fill-warn { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+  .fill-low  { background: linear-gradient(90deg, #e11d48, #fb7185); }
+
+  /* Credits Card */
+  .credits-card {
+    background: linear-gradient(135deg, rgba(20, 29, 47, 0.95), rgba(30, 27, 65, 0.85));
+    border: 1px solid rgba(129, 140, 248, 0.24);
+    border-radius: var(--radius);
+    padding: 9px 11px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .credits-left {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .credits-label {
+    font-size: 11px;
+    color: #c7d2fe;
+    font-weight: 600;
+  }
+  .credits-val {
+    font-family: "Cascadia Code", "Consolas", monospace;
+    font-size: 15px;
+    font-weight: 700;
+    color: #fff;
+  }
+  .credits-sub {
+    font-size: 10.5px;
+    color: var(--text-muted);
+  }
+
+  /* Compare All view */
+  .compare-item {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 10px;
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  .compare-item:hover { border-color: var(--border-strong); }
+  .compare-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+  .compare-bars {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+  .mini-metric {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .mini-metric-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10.5px;
+    color: var(--text-muted);
+  }
+  .mini-metric .bar-track { height: 5px; }
+
+  /* Compact Mode */
+  .compact-body {
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .compact-acc-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .compact-acc-center {
+    flex: 1;
+    min-width: 0;
+    text-align: center;
+  }
+  .compact-acc-name {
+    font-weight: 700;
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .compact-bars {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  /* Settings */
+  .settings-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+  }
+  .setting-title { font-weight: 600; font-size: 12px; }
+  .setting-desc { font-size: 10.5px; color: var(--text-dim); }
+
+  .switch {
+    position: relative;
+    width: 34px;
+    height: 19px;
+    flex-shrink: 0;
+  }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute;
+    inset: 0;
+    background: #334155;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: 0.2s;
+  }
+  .slider:before {
+    content: "";
+    position: absolute;
+    height: 13px;
+    width: 13px;
+    left: 3px;
+    bottom: 3px;
+    background: #fff;
+    border-radius: 50%;
+    transition: 0.2s;
+  }
+  .switch input:checked + .slider { background: #0284c7; }
+  .switch input:checked + .slider:before { transform: translateX(15px); }
+
+  select.ctrl-select {
+    background: #0f172a;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 3px 6px;
+    font-size: 11.5px;
+    outline: none;
+  }
+
+  /* Empty state */
+  .empty {
+    text-align: center;
+    padding: 24px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .empty p { color: var(--text-muted); font-size: 12px; max-width: 260px; }
+
+  /* Footer */
+  .footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 11px;
+    background: rgba(15, 23, 42, 0.65);
+    border-top: 1px solid var(--border);
+    font-size: 10.5px;
+    color: var(--text-dim);
+    flex-shrink: 0;
+  }
+
+  /* Inline rename input */
+  .rename-input {
+    background: #0f172a;
+    color: var(--text);
+    border: 1px solid var(--accent);
+    border-radius: 5px;
+    padding: 2px 6px;
+    font-size: 12px;
+    width: 135px;
+    outline: none;
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+
+<script>
+let state = null;
+let viewMode = 'detail'; // 'detail' | 'compare' | 'settings'
+let editingEmail = null;
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[c]);
+}
+
+function pctFromFrac(f) {
+  const n = Math.round(Math.max(0, Math.min(1, Number(f || 0))) * 100);
+  return n;
+}
+
+function levelClass(pct) {
+  if (pct >= 60) return 'good';
+  if (pct >= 25) return 'warn';
+  return 'low';
+}
+
+function colorForLevel(lvl) {
+  if (lvl === 'good') return '#34d399';
+  if (lvl === 'warn') return '#fbbf24';
+  return '#fb7185';
+}
+
+function formatCountdown(isoStr) {
+  if (!isoStr) return '';
+  const target = Date.parse(isoStr);
+  if (Number.isNaN(target)) return '';
+  const diffMs = target - Date.now();
+  if (diffMs <= 0) return { text: 'Đã đến giờ reset ✨', ready: true };
+  const totalMin = Math.floor(diffMs / 60000);
+  const days = Math.floor(totalMin / 1440);
+  const hours = Math.floor((totalMin % 1440) / 60);
+  const mins = totalMin % 60;
+  let txt = 'Reset sau ';
+  if (days > 0) txt += `${days}n ${hours}g`;
+  else if (hours > 0) txt += `${hours}g ${mins}p`;
+  else txt += `${Math.max(1, mins)}p`;
+  return { text: txt, ready: false };
+}
+
+function formatRelativeTime(isoStr) {
+  if (!isoStr) return 'Chưa đồng bộ';
+  const ts = Date.parse(isoStr);
+  if (Number.isNaN(ts)) return '';
+  const sec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (sec < 30) return 'Vừa xong';
+  if (sec < 3600) return `${Math.floor(sec / 60)} phút trước`;
+  if (sec < 86400) return `${Math.floor(sec / 3600)} giờ trước`;
+  return `${Math.floor(sec / 86400)} ngày trước`;
+}
+
+function bucketLabel(b) {
+  if (b.window === '5h') return 'Giới hạn 5 giờ';
+  if (b.window === 'weekly') return 'Giới hạn tuần';
+  return b.name || 'Quota';
+}
+
+function shortGroupName(name) {
+  if (!name) return 'Model';
+  if (name.toLowerCase().includes('gemini')) return 'Gemini';
+  if (name.toLowerCase().includes('claude')) return 'Claude/GPT';
+  return name;
+}
+
+function accountHealth(acc) {
+  if (!acc || !acc.groups || acc.groups.length === 0) return 'none';
+  let minPct = 100;
+  for (const g of acc.groups) {
+    for (const b of (g.buckets || [])) {
+      let p = pctFromFrac(b.remaining_fraction);
+      if (b.reset_time && Date.parse(b.reset_time) <= Date.now()) {
+        p = 100;
+      }
+      if (p < minPct) minPct = p;
+    }
+  }
+  return levelClass(minPct);
+}
+
+function getSelectedAccount() {
+  if (!state || !state.accounts || state.accounts.length === 0) return null;
+  const found = state.accounts.find(a => a.email.toLowerCase() === (state.selected_email || '').toLowerCase());
+  return found || state.accounts[0];
+}
+
+function isActiveEmail(email) {
+  return !!(state && state.active_email && email && state.active_email.toLowerCase() === email.toLowerCase());
+}
+
+function renderTitleBar() {
+  const s = state.settings || {};
+  const hasActive = !!state.active_email;
+  return `
+    <div class="titlebar" id="dragBar">
+      <div class="brand">
+        <svg class="brand-icon" viewBox="0 0 24 24" fill="none">
+          <defs>
+            <linearGradient id="sp" x1="0" y1="0" x2="24" y2="24">
+              <stop offset="0%" stop-color="#38bdf8"/>
+              <stop offset="100%" stop-color="#818cf8"/>
+            </linearGradient>
+          </defs>
+          <path d="M12 2C12.8 8.2 15.8 11.2 22 12C15.8 12.8 12.8 15.8 12 22C11.2 15.8 8.2 12.8 2 12C8.2 11.2 11.2 8.2 12 2Z" fill="url(#sp)"/>
+        </svg>
+        <span class="brand-title">AGY Quota</span>
+        ${hasActive
+          ? `<span class="live-pill" title="Đã kết nối phiên agy đang đăng nhập"><span class="dot"></span>LIVE</span>`
+          : `<span class="live-pill offline" title="agy hiện chưa đăng nhập — bấm để đăng nhập" onclick="window.loginNewAccount()"><span class="dot"></span>CHƯA LOGIN</span>`
+        }
+      </div>
+      <div class="win-actions">
+        <button class="icon-btn ${s.always_on_top ? 'active' : ''}" title="Ghim trên cùng (Always on Top)" onclick="toggleTopmost()">
+          <svg viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
+        </button>
+        <button class="icon-btn ${s.compact_mode ? 'active' : ''}" title="${s.compact_mode ? 'Mở rộng giao diện' : 'Chế độ thu gọn (Compact)'}" onclick="toggleCompact()">
+          <svg viewBox="0 0 24 24">${s.compact_mode
+            ? '<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>'
+            : '<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/>'
+          }</svg>
+        </button>
+        ${!s.compact_mode ? `
+        <button class="icon-btn ${viewMode === 'settings' ? 'active' : ''}" title="Cài đặt & Bật/Tắt" onclick="toggleSettings()">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>` : ''}
+        <button class="icon-btn" title="Thu gọn xuống Taskbar" onclick="window.minimizeWindow()">
+          <svg viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+        <button class="icon-btn" title="Ẩn xuống khay hệ thống (System Tray — bấm icon góc phải để mở lại)" onclick="window.hideToTray()">
+          <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <button class="icon-btn danger" title="${s.close_to_tray ? 'Ẩn xuống khay hệ thống (có thể đổi trong Cài đặt)' : 'Tắt hẳn ứng dụng'}" onclick="handleCloseClick()">
+          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function renderCompactBody() {
+  const acc = getSelectedAccount();
+  const multi = (state.accounts || []).length > 1;
+  const live = acc && isActiveEmail(acc.email);
+
+  let metricsHTML = '<div style="text-align:center;color:var(--text-dim);font-size:11px;padding:6px 0;">Chưa có dữ liệu quota</div>';
+  if (acc && acc.groups && acc.groups.length > 0) {
+    const items = [];
+    for (const g of acc.groups.slice(0, 2)) {
+      const b5 = (g.buckets || []).find(b => b.window === '5h') || (g.buckets || [])[0];
+      if (!b5) continue;
+      const pct = pctFromFrac(b5.remaining_fraction);
+      const lvl = levelClass(pct);
+      items.push(`
+        <div class="mini-metric">
+          <div class="mini-metric-top">
+            <span>${esc(shortGroupName(g.name))} (5h)</span>
+            <strong style="color:${colorForLevel(lvl)}">${pct}%</strong>
+          </div>
+          <div class="bar-track"><div class="bar-fill fill-${lvl}" style="width:${pct}%"></div></div>
+        </div>
+      `);
+    }
+    metricsHTML = `<div class="compact-bars">${items.join('')}</div>`;
+  }
+
+  const creditText = (acc && acc.credits && acc.credits.available)
+    ? `Credits: <strong>${acc.credits.remaining_credits}</strong>`
+    : 'Credits: —';
+
+  return `
+    <div class="compact-body">
+      <div class="compact-acc-row">
+        <button class="nav-arrow" title="Tài khoản trước" ${multi ? '' : 'disabled'} onclick="cycleAcc(-1)">‹</button>
+        <div class="compact-acc-center">
+          <div class="compact-acc-name">
+            ${acc ? esc(acc.label || acc.email) : 'Chưa đăng nhập'}
+            ${acc ? `<span class="badge ${live ? 'badge-live' : 'badge-cached'}" style="margin-left:4px;">${live ? 'LIVE' : 'CACHE'}</span>` : ''}
+          </div>
+        </div>
+        <button class="nav-arrow" title="Tài khoản tiếp" ${multi ? '' : 'disabled'} onclick="cycleAcc(1)">›</button>
+        <button class="icon-btn" title="Làm mới" onclick="window.syncNow()">
+          <svg viewBox="0 0 24 24" class="${state.is_syncing ? 'spinner' : ''}"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        </button>
+      </div>
+      ${metricsHTML}
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:var(--text-muted);">
+        <span>${creditText}</span>
+        <span>${acc ? esc(formatRelativeTime(acc.last_synced)) : ''}</span>
+      </div>
+    </div>
+  `;
+}
+
+function renderBanners() {
+  let html = '';
+  if (state.is_auth_flow) {
+    html += `
+      <div class="banner info">
+        <div class="banner-left">
+          <div class="spinner"></div>
+          <span>${esc(state.auth_message || 'Đang chờ đăng nhập trên trình duyệt...')}</span>
+        </div>
+        <button class="btn btn-sm btn-danger" onclick="window.cancelAuth()">Hủy</button>
+      </div>
+    `;
+  } else if (state.is_syncing) {
+    html += `
+      <div class="banner info">
+        <div class="banner-left">
+          <div class="spinner"></div>
+          <span>Đang đồng bộ quota & credits từ agy CLI...</span>
+        </div>
+      </div>
+    `;
+  }
+  if (!state.active_email && !state.is_auth_flow && !state.is_syncing && (state.accounts || []).length > 0) {
+    html += `
+      <div class="banner warn">
+        <div class="banner-left">
+          <span>Phiên agy hiện chưa đăng nhập (đang xem dữ liệu đã lưu)</span>
+        </div>
+        <button class="btn btn-sm btn-primary" onclick="window.loginNewAccount()">Đăng nhập</button>
+      </div>
+    `;
+  }
+  if (state.last_error) {
+    html += `
+      <div class="banner error">
+        <div class="banner-left"><span>⚠ ${esc(state.last_error)}</span></div>
+      </div>
+    `;
+  }
+  return html;
+}
+
+function renderSwitcherBar() {
+  const accounts = state.accounts || [];
+  const selected = getSelectedAccount();
+  const multi = accounts.length > 1;
+
+  const pills = accounts.map(acc => {
+    const isSel = viewMode === 'detail' && selected && acc.email.toLowerCase() === selected.email.toLowerCase();
+    const h = accountHealth(acc);
+    const liveMark = isActiveEmail(acc.email) ? '● ' : '';
+    return `
+      <button class="pill ${isSel ? 'selected' : ''}" title="${esc(acc.email)}" onclick="selectAcc('${esc(acc.email)}')">
+        <span class="health-dot h-${h}"></span>
+        <span>${esc(acc.label || acc.email)}</span>
+        ${liveMark ? '<span style="color:var(--green);font-size:8px;">●</span>' : ''}
+      </button>
+    `;
+  }).join('');
+
+  const comparePill = multi ? `
+    <button class="pill ${viewMode === 'compare' ? 'selected' : ''}" title="So sánh tất cả tài khoản" onclick="setView('compare')">
+      Tất cả (${accounts.length})
+    </button>
+  ` : '';
+
+  return `
+    <div class="switcher-row">
+      <button class="nav-arrow" title="Chuyển nhanh tài khoản trước (Alt+←)" ${multi ? '' : 'disabled'} onclick="cycleAcc(-1)">‹</button>
+      <div class="account-pills">
+        ${pills}
+        ${comparePill}
+        <button class="pill add-pill" title="Đăng nhập & lưu thêm tài khoản Antigravity" ${state.is_auth_flow ? 'disabled' : ''} onclick="window.loginNewAccount()">+ Login</button>
+      </div>
+      <button class="nav-arrow" title="Chuyển nhanh tài khoản tiếp (Alt+→)" ${multi ? '' : 'disabled'} onclick="cycleAcc(1)">›</button>
+    </div>
+  `;
+}
+
+function renderAccountDetail(acc) {
+  if (!acc) {
+    return `
+      <div class="card empty">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="1.6">
+          <path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z"/>
+        </svg>
+        <p>Chưa có tài khoản Antigravity nào được lưu. Bấm bên dưới để đăng nhập Google Antigravity qua agy CLI.</p>
+        <button class="btn btn-primary" ${state.is_auth_flow ? 'disabled' : ''} onclick="window.loginNewAccount()">
+          Đăng nhập Google Antigravity
+        </button>
+      </div>
+    `;
+  }
+
+  const live = isActiveEmail(acc.email);
+  const isEditing = editingEmail && editingEmail.toLowerCase() === acc.email.toLowerCase();
+
+  const nameBlock = isEditing
+    ? `<input class="rename-input" id="renameInput" value="${esc(acc.label)}" onkeydown="handleRenameKey(event, '${esc(acc.email)}')" onblur="commitRename('${esc(acc.email)}')" />`
+    : `<span class="acc-label">${esc(acc.label || acc.email)}</span>`;
+
+  const groupsHTML = (acc.groups && acc.groups.length > 0)
+    ? acc.groups.map(g => {
+        const bucketsHTML = (g.buckets || []).map(b => {
+          const pct = pctFromFrac(b.remaining_fraction);
+          const lvl = levelClass(pct);
+          const cd = formatCountdown(b.reset_time);
+          const cdHTML = cd ? `<span class="bucket-reset ${cd.ready ? 'ready' : ''}">${esc(cd.text)}</span>` : '';
+          return `
+            <div class="bucket">
+              <div class="bucket-top">
+                <span class="bucket-name">${esc(bucketLabel(b))}</span>
+                <div class="bucket-right">
+                  ${cdHTML}
+                  <span class="bucket-pct" style="color:${colorForLevel(lvl)}">${pct}%</span>
+                </div>
+              </div>
+              <div class="bar-track">
+                <div class="bar-fill fill-${lvl}" style="width:${pct}%"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        const modelsNote = g.description
+          ? g.description.replace(/^Models within this group:\s*/i, '')
+          : '';
+
+        return `
+          <div class="group-card">
+            <div class="group-head">
+              <span class="group-title">
+                <span style="color:${g.name.includes('Gemini') ? '#38bdf8' : '#a78bfa'}">◆</span>
+                ${esc(g.name)}
+              </span>
+            </div>
+            ${modelsNote ? `<div class="group-models">${esc(modelsNote)}</div>` : ''}
+            ${bucketsHTML}
+          </div>
+        `;
+      }).join('')
+    : `<div class="card" style="color:var(--text-muted);text-align:center;padding:14px;">Chưa có dữ liệu quota cho tài khoản này.</div>`;
+
+  const credits = acc.credits || {};
+  const creditsCard = `
+    <div class="credits-card">
+      <div class="credits-left">
+        <span class="credits-label">AI Credits</span>
+        <span class="credits-val">${credits.available ? credits.remaining_credits.toLocaleString('vi-VN') : '—'}</span>
+        <span class="credits-sub">${credits.available ? 'Số dư AI Credits khả dụng' : 'Chưa đồng bộ hoặc gói không dùng credits'}</span>
+      </div>
+      ${credits.upgrade_uri ? `
+        <button class="btn btn-sm" onclick="window.openURL('${esc(credits.upgrade_uri)}')">Quản lý ↗</button>
+      ` : ''}
+    </div>
+  `;
+
+  return `
+    <div class="card">
+      <div class="account-header">
+        <div class="acc-identity">
+          <div class="acc-name-row">
+            ${nameBlock}
+            <span class="badge ${live ? 'badge-live' : 'badge-cached'}">${live ? 'ĐANG DÙNG' : 'ĐÃ LƯU'}</span>
+          </div>
+          <div class="acc-email">${esc(acc.email)}</div>
+          <div class="acc-meta">Cập nhật: ${esc(formatRelativeTime(acc.last_synced))}${acc.auth_method ? ' · ' + esc(acc.auth_method) : ''}</div>
+        </div>
+        <div class="acc-actions">
+          <button class="icon-btn" title="Đổi tên gợi nhớ" onclick="startRename('${esc(acc.email)}')">
+            <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          </button>
+          ${live ? `
+            <button class="btn btn-sm btn-primary" title="Cập nhật quota live ngay (không cần đăng nhập lại)" ${state.is_syncing ? 'disabled' : ''} onclick="window.syncNow()">Đồng bộ</button>
+            <button class="icon-btn danger" title="Đăng xuất khỏi phiên agy" onclick="window.logoutActive()">
+              <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            </button>
+          ` : `
+            <button class="icon-btn danger" title="Xóa tài khoản khỏi danh sách lưu" onclick="removeAcc('${esc(acc.email)}')">
+              <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+            </button>
+          `}
+        </div>
+      </div>
+      ${!live ? `
+        <div class="switch-callout">
+          <span>Đang xem bản lưu · bấm để đăng nhập OAuth & cập nhật live</span>
+          <button class="btn btn-sm btn-primary" title="Mở trình duyệt đăng nhập Google OAuth sang tài khoản này và đồng bộ quota thật" ${state.is_auth_flow ? 'disabled' : ''} onclick="window.switchAccountOAuth('${esc(acc.email)}')">
+            Đổi phiên (OAuth) ⇄
+          </button>
+        </div>
+      ` : ''}
+    </div>
+    ${groupsHTML}
+    ${creditsCard}
+  `;
+}
+
+function renderCompareView() {
+  const accounts = state.accounts || [];
+  if (accounts.length === 0) return renderAccountDetail(null);
+
+  return accounts.map(acc => {
+    const live = isActiveEmail(acc.email);
+    const bars = (acc.groups || []).slice(0, 2).map(g => {
+      const b5 = (g.buckets || []).find(b => b.window === '5h') || (g.buckets || [])[0];
+      const bw = (g.buckets || []).find(b => b.window === 'weekly');
+      const p5 = b5 ? pctFromFrac(b5.remaining_fraction) : 0;
+      const pw = bw ? pctFromFrac(bw.remaining_fraction) : null;
+      const lvl = levelClass(p5);
+      return `
+        <div class="mini-metric">
+          <div class="mini-metric-top">
+            <span>${esc(shortGroupName(g.name))}</span>
+            <strong style="color:${colorForLevel(lvl)}">${p5}%${pw !== null ? ` / ${pw}%` : ''}</strong>
+          </div>
+          <div class="bar-track"><div class="bar-fill fill-${lvl}" style="width:${p5}%"></div></div>
+        </div>
+      `;
+    }).join('');
+
+    const creditStr = acc.credits && acc.credits.available ? `${acc.credits.remaining_credits} cr` : '';
+    return `
+      <div class="compare-item" onclick="selectAcc('${esc(acc.email)}')">
+        <div class="compare-top">
+          <div style="min-width:0;">
+            <strong style="font-size:12px;">${esc(acc.label || acc.email)}</strong>
+            <span class="badge ${live ? 'badge-live' : 'badge-cached'}" style="margin-left:5px;">${live ? 'LIVE' : 'CACHE'}</span>
+          </div>
+          <span style="font-size:10.5px;color:var(--text-dim);">${esc(creditStr || formatRelativeTime(acc.last_synced))}</span>
+        </div>
+        <div class="compare-bars">${bars || '<span style="color:var(--text-dim);font-size:11px;">Chưa có quota</span>'}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderSettingsView() {
+  const s = state.settings || {};
+  return `
+    <div style="display:flex;align-items:center;justify-content:space-between;">
+      <strong style="font-size:13px;">Cài đặt Widget</strong>
+      <button class="btn btn-sm" onclick="setView('detail')">← Quay lại</button>
+    </div>
+    <div class="settings-list">
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">Ghim trên cùng (Always on Top)</div>
+          <div class="setting-desc">Luôn nổi trên các cửa sổ khác</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" ${s.always_on_top ? 'checked' : ''} onchange="setSettingTopmost(this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">Khởi động cùng Windows</div>
+          <div class="setting-desc">Tự mở widget khi bật máy tính</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" ${s.launch_at_startup ? 'checked' : ''} onchange="setSettingStartup(this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">Nút × thu xuống khay thay vì tắt hẳn</div>
+          <div class="setting-desc">Bật: bấm × sẽ ẩn xuống khay · Tắt: bấm × sẽ tắt hẳn app</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" ${s.close_to_tray ? 'checked' : ''} onchange="setSettingCloseTray(this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-title">Tự động làm mới Quota</div>
+          <div class="setting-desc">Tần suất đồng bộ tài khoản đang đăng nhập</div>
+        </div>
+        <select class="ctrl-select" onchange="setSettingRefresh(Number(this.value))">
+          <option value="0" ${s.auto_refresh_minutes === 0 ? 'selected' : ''}>Tắt</option>
+          <option value="2" ${s.auto_refresh_minutes === 2 ? 'selected' : ''}>2 phút</option>
+          <option value="5" ${s.auto_refresh_minutes === 5 ? 'selected' : ''}>5 phút</option>
+          <option value="15" ${s.auto_refresh_minutes === 15 ? 'selected' : ''}>15 phút</option>
+        </select>
+      </div>
+      <div class="setting-row" style="flex-direction:column;align-items:flex-start;gap:3px;">
+        <div class="setting-title">Antigravity CLI (agy)</div>
+        <div class="setting-desc">
+          ${state.agy_installed
+            ? `Đã kết nối · v${esc(state.agy_version || '?')} · ${esc(state.agy_path)}`
+            : 'Chưa tìm thấy agy.exe trên máy'}
+        </div>
+      </div>
+      <button class="btn btn-danger" style="justify-content:center;padding:8px;" onclick="window.quitApp()">
+        ⏻ Tắt hẳn ứng dụng (Thoát)
+      </button>
+    </div>
+  `;
+}
+
+function render() {
+  if (!state) return;
+  const s = state.settings || {};
+  const root = document.getElementById('app');
+
+  if (s.compact_mode) {
+    root.innerHTML = renderTitleBar() + renderCompactBody();
+  } else {
+    let content = '';
+    if (viewMode === 'settings') {
+      content = renderSettingsView();
+    } else if (viewMode === 'compare') {
+      content = renderSwitcherBar() + renderCompareView();
+    } else {
+      content = renderSwitcherBar() + renderAccountDetail(getSelectedAccount());
+    }
+
+    const autoText = s.auto_refresh_minutes > 0 ? `Auto ${s.auto_refresh_minutes}p` : 'Thủ công';
+    root.innerHTML = `
+      ${renderTitleBar()}
+      <div class="body">
+        ${renderBanners()}
+        ${content}
+      </div>
+      <div class="footer">
+        <span>agy ${state.agy_installed ? 'v' + esc(state.agy_version || '') : 'chưa cài'} · ${autoText}</span>
+        <span>${(state.accounts || []).length} tài khoản · — Taskbar · ⌄ Khay · × ${s.close_to_tray ? 'Ẩn' : 'Tắt'}</span>
+      </div>
+    `;
+  }
+
+  bindDrag();
+  if (editingEmail) {
+    const inp = document.getElementById('renameInput');
+    if (inp) { inp.focus(); inp.select(); }
+  }
+}
+
+function bindDrag() {
+  const bar = document.getElementById('dragBar');
+  if (!bar) return;
+  bar.onmousedown = (e) => {
+    if (e.button !== 0) return;
+    if (e.target.closest('button')) return;
+    window.startDrag();
+  };
+}
+
+// Actions
+async function selectAcc(email) {
+  viewMode = 'detail';
+  editingEmail = null;
+  state = await window.selectAccount(email);
+  render();
+}
+async function cycleAcc(delta) {
+  viewMode = 'detail';
+  editingEmail = null;
+  state = await window.cycleAccount(delta);
+  render();
+}
+function setView(mode) {
+  viewMode = mode;
+  editingEmail = null;
+  render();
+}
+function toggleSettings() {
+  viewMode = (viewMode === 'settings') ? 'detail' : 'settings';
+  editingEmail = null;
+  render();
+}
+async function toggleTopmost() {
+  state = await window.setAlwaysOnTop(!state.settings.always_on_top);
+  render();
+}
+async function toggleCompact() {
+  if (viewMode === 'settings') viewMode = 'detail';
+  state = await window.setCompactMode(!state.settings.compact_mode);
+  render();
+}
+function handleCloseClick() {
+  if (state.settings && state.settings.close_to_tray) {
+    window.hideToTray();
+  } else {
+    window.quitApp();
+  }
+}
+async function setSettingTopmost(v) {
+  state = await window.setAlwaysOnTop(v);
+  render();
+}
+async function setSettingStartup(v) {
+  state = await window.setLaunchAtStartup(v);
+  render();
+}
+async function setSettingCloseTray(v) {
+  state = await window.setCloseToTray(v);
+  render();
+}
+async function setSettingRefresh(m) {
+  state = await window.setAutoRefresh(m);
+  render();
+}
+function startRename(email) {
+  editingEmail = email;
+  render();
+}
+async function commitRename(email) {
+  const inp = document.getElementById('renameInput');
+  if (!inp) return;
+  const val = inp.value;
+  editingEmail = null;
+  state = await window.renameAccount(email, val);
+  render();
+}
+function handleRenameKey(e, email) {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    commitRename(email);
+  } else if (e.key === 'Escape') {
+    editingEmail = null;
+    render();
+  }
+}
+async function removeAcc(email) {
+  state = await window.removeAccount(email);
+  render();
+}
+
+// Keyboard shortcuts: Alt+Left / Alt+Right to fast-switch accounts, F5 to sync
+window.addEventListener('keydown', (e) => {
+  if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); cycleAcc(-1); }
+  if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); cycleAcc(1); }
+  if (e.key === 'F5') { e.preventDefault(); window.syncNow(); }
+});
+
+// Live push from Go backend
+window.__onAppState = (newState) => {
+  state = newState;
+  render();
+};
+
+// Re-render countdown timers every 30s without calling backend
+setInterval(() => {
+  if (state && !editingEmail) render();
+}, 30000);
+
+// Initial load
+(async function init() {
+  state = await window.getSnapshot();
+  render();
+})();
+</script>
+</body>
+</html>
