@@ -1,26 +1,49 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AGY Quota Widget</title>
 <style>
+  /*
+   * Glass, built from four ingredients on every surface:
+   *   frost        - the window itself is blurred by Windows (html.glass); in a plain
+   *                  window the panels frost an in-page backdrop instead (html.page)
+   *   translucency - alpha fills, never opaque, never clear
+   *   edge         - a hairline border plus a masked ring lit from the top-left
+   *   depth        - drop shadow + inset top highlight + inset bottom shade
+   * html.solid is the opaque fallback (reduced transparency).
+   */
   :root {
-    --bg: #0b101b;
-    --bg-elev: #121a2b;
-    --bg-card: rgba(20, 29, 47, 0.92);
-    --bg-hover: rgba(34, 48, 76, 0.9);
-    --border: rgba(148, 163, 184, 0.14);
-    --border-strong: rgba(96, 165, 250, 0.35);
-    --text: #eef2ff;
-    --text-muted: #94a3b8;
-    --text-dim: #64748b;
-    --accent: #38bdf8;
-    --accent-2: #818cf8;
-    --green: #34d399;
-    --amber: #fbbf24;
-    --red: #fb7185;
-    --radius: 12px;
+    /* Navy glass, white labels, lime actions, teal session and amber warnings. */
+    --navy: #0B3A6A;
+    --lime: #b7ff3c;
+    --base: #1e1f26;
+    --amber: #ffb703;
+    --teal: #2ec4b6;
+    --ink: #ffffff;
+    --ink-2: rgba(255, 255, 255, 0.9);
+    --ink-3: rgba(255, 255, 255, 0.82);
+    --accent: var(--lime);
+    --ok: var(--lime);
+    --live: var(--teal);
+    --warn: var(--amber);
+    --bad: var(--amber);
+    --well: rgba(12, 13, 17, 0.42);
+    --well-deep: rgba(18, 19, 24, 0.72);
+
+    --fill: rgba(255, 255, 255, 0.1);
+    --fill-hover: rgba(255, 255, 255, 0.17);
+    --line: rgba(255, 255, 255, 0.24);
+    --top-light: inset 0 1px 0 rgba(255, 255, 255, 0.36);
+    --bottom-shade: inset 0 -1px 0 rgba(0, 0, 0, 0.16);
+    --float: 0 10px 26px -14px rgba(0, 0, 0, 0.6);
+    --frost: blur(16px) saturate(160%);
+
+    --row: 32px;
+    --gap: 8px;
+    --r: 14px;
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   * {
@@ -35,677 +58,678 @@
     width: 100%;
     height: 100%;
     overflow: hidden;
-    background: var(--bg);
-    color: var(--text);
-    font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
-    font-size: 12.5px;
-    line-height: 1.4;
-  }
-
-  .app {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    background:
-      radial-gradient(120% 60% at 10% 0%, rgba(56, 189, 248, 0.12), transparent 55%),
-      radial-gradient(90% 50% at 95% 5%, rgba(129, 140, 248, 0.12), transparent 55%),
-      var(--bg);
-    border: 1px solid rgba(148, 163, 184, 0.16);
-    border-radius: 10px;
-    overflow: hidden;
-  }
-
-  /* Title Bar */
-  .titlebar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 8px 10px 7px 12px;
-    background: rgba(15, 23, 42, 0.72);
-    border-bottom: 1px solid var(--border);
-    cursor: grab;
-    flex-shrink: 0;
-  }
-  .titlebar:active { cursor: grabbing; }
-
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    min-width: 0;
-  }
-  .brand-icon {
-    width: 18px;
-    height: 18px;
-    flex-shrink: 0;
-    filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.55));
-  }
-  .brand-title {
-    font-weight: 700;
-    font-size: 12.5px;
-    letter-spacing: 0.2px;
-    background: linear-gradient(90deg, #e0f2fe, #c7d2fe);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    white-space: nowrap;
-  }
-  .live-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 9.5px;
-    font-weight: 700;
-    letter-spacing: 0.4px;
-    padding: 1.5px 6px;
-    border-radius: 999px;
-    background: rgba(52, 211, 153, 0.14);
-    color: var(--green);
-    border: 1px solid rgba(52, 211, 153, 0.28);
-  }
-  .live-pill.offline {
-    background: rgba(251, 191, 36, 0.14);
-    color: var(--amber);
-    border-color: rgba(251, 191, 36, 0.32);
-    cursor: pointer;
-  }
-  .live-pill.offline:hover {
-    background: rgba(251, 191, 36, 0.24);
-  }
-  .dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: currentColor;
-  }
-  .live-pill:not(.offline) .dot {
-    box-shadow: 0 0 6px var(--green);
-    animation: pulse 2s infinite;
-  }
-  @keyframes pulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.4; }
-  }
-
-  .win-actions {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    flex-shrink: 0;
-  }
-  .icon-btn {
-    width: 24px;
-    height: 24px;
-    border: none;
-    border-radius: 6px;
     background: transparent;
-    color: var(--text-muted);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transition: background 0.15s, color 0.15s;
+    color: var(--ink);
+    font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    font-size: 12.5px;
+    line-height: 1.35;
+    -webkit-font-smoothing: antialiased;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
   }
-  .icon-btn:hover {
-    background: rgba(148, 163, 184, 0.14);
-    color: var(--text);
+
+  button { font: inherit; color: inherit; text-shadow: inherit; }
+  button:focus-visible, input:focus-visible, select:focus-visible {
+    outline: 2px solid var(--lime);
+    outline-offset: 1px;
   }
-  .icon-btn.active {
-    background: rgba(56, 189, 248, 0.18);
-    color: var(--accent);
-  }
-  .icon-btn.danger:hover {
-    background: rgba(251, 113, 133, 0.22);
-    color: #fda4af;
-  }
-  .icon-btn svg {
-    width: 13.5px;
-    height: 13.5px;
+
+  .ico {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
     stroke: currentColor;
     fill: none;
     stroke-width: 1.9;
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-
-  /* Main body */
-  .body {
-    flex: 1;
-    overflow-y: auto;
-    padding: 10px 11px;
-    display: flex;
-    flex-direction: column;
-    gap: 9px;
-  }
-  .body::-webkit-scrollbar { width: 5px; }
-  .body::-webkit-scrollbar-track { background: transparent; }
-  .body::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.22); border-radius: 99px; }
-
-  /* Banners */
-  .banner {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 8px 10px;
-    border-radius: 9px;
-    font-size: 11.5px;
-  }
-  .banner.info {
-    background: rgba(56, 189, 248, 0.12);
-    border: 1px solid rgba(56, 189, 248, 0.3);
-    color: #bae6fd;
-  }
-  .banner.warn {
-    background: rgba(251, 191, 36, 0.11);
-    border: 1px solid rgba(251, 191, 36, 0.3);
-    color: #fde68a;
-  }
-  .banner.error {
-    background: rgba(251, 113, 133, 0.12);
-    border: 1px solid rgba(251, 113, 133, 0.3);
-    color: #fecdd3;
-  }
-  .banner-left {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-  }
-  .spinner {
-    width: 13px;
-    height: 13px;
-    border: 2px solid rgba(56, 189, 248, 0.25);
-    border-top-color: var(--accent);
-    border-radius: 50%;
-    animation: spin 0.75s linear infinite;
-    flex-shrink: 0;
-  }
+  .spin { animation: spin 0.8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
-  /* Fast-switch bar */
-  .switcher-row {
+  /* ---------- The sheet: the whole window is one piece of glass ---------- */
+  .app {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+    border-radius: 8px;
+  }
+  /* Preserve the desktop blur and keep labels legible over bright windows. */
+  html.glass {
+    --fill: color-mix(in srgb, var(--navy) 44%, var(--base) 16%);
+    --fill-hover: color-mix(in srgb, var(--navy) 68%, transparent);
+  }
+  html.glass .app {
+    --edge: color-mix(in srgb, var(--navy) 86%, transparent);
+    --center: color-mix(in srgb, var(--navy) 62%, transparent);
+    background: linear-gradient(180deg,
+      var(--edge) 34px, var(--center) 58px,
+      var(--center) calc(100% - 36px), var(--edge) calc(100% - 22px));
+  }
+  /* Compact labels sit directly on the sheet, without panels. */
+  html.glass .app.compact { background: color-mix(in srgb, var(--navy) 90%, transparent); }
+  html.glass .pane.pick {
+    --fill: color-mix(in srgb, var(--navy) 44%, var(--base) 24%);
+    --fill-hover: color-mix(in srgb, var(--navy) 80%, transparent);
+  }
+
+  html.page .app {
+    background:
+      radial-gradient(80% 54% at 0 0, rgba(46, 196, 182, 0.16), transparent 70%),
+      radial-gradient(70% 50% at 100% 100%, rgba(255, 255, 255, 0.08), transparent 70%),
+      var(--navy);
+  }
+  html.solid .app { background: var(--navy); }
+
+  /* Edge of the sheet: 1px ring, lit top-left, dim bottom-right. */
+  .app::before, .pane::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(135deg,
+      rgba(255, 255, 255, 0.7),
+      rgba(255, 255, 255, 0) 40%,
+      rgba(255, 255, 255, 0) 60%,
+      rgba(255, 255, 255, 0.26));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+    z-index: 3;
+  }
+  /* Grain: dithers the banding that blur leaves in smooth gradients. */
+  .app::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0.05;
+    mix-blend-mode: overlay;
+    z-index: 2;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  html.solid .app::after { display: none; }
+
+  /* ---------- Panel ---------- */
+  .pane {
+    position: relative;
+    isolation: isolate;
+    padding: 12px;
+    border-radius: var(--r);
+    border: 1px solid var(--line);
+    background: var(--fill);
+    box-shadow: var(--float), var(--top-light), var(--bottom-shade);
+  }
+  html.page .pane {
+    backdrop-filter: var(--frost);
+    -webkit-backdrop-filter: var(--frost);
+  }
+  html.solid .pane {
+    background: color-mix(in srgb, var(--navy) 78%, var(--base));
+    border-color: rgba(255, 255, 255, 0.16);
+  }
+  @supports not (backdrop-filter: blur(1px)) {
+    html.page .pane { background: var(--navy); }
+  }
+  /* Panels resolve in once per view, not on every data refresh. */
+  .app[data-enter] .pane { animation: pane-in 0.45s var(--ease) both; }
+  .app[data-enter] .pane:nth-child(2) { animation-delay: 0.04s; }
+  .app[data-enter] .pane:nth-child(3) { animation-delay: 0.08s; }
+  .app[data-enter] .pane:nth-child(4) { animation-delay: 0.12s; }
+  @keyframes pane-in {
+    from { opacity: 0; transform: translateY(8px) scale(0.985); }
+    to { opacity: 1; transform: none; }
+  }
+
+  /* ---------- Header ---------- */
+  .bar {
+    position: relative;
+    z-index: 4;
     display: flex;
     align-items: center;
-    gap: 5px;
+    gap: var(--gap);
+    height: 44px;
+    padding: 0 8px 0 12px;
+    flex-shrink: 0;
+    cursor: grab;
   }
-  .nav-arrow {
-    width: 24px;
+  .bar:active { cursor: grabbing; }
+  .brand {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .brand-mark { width: 16px; height: 16px; flex-shrink: 0; }
+  .brand-name {
+    font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+  }
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: var(--live);
+    box-shadow: 0 0 0 3px rgba(46, 196, 182, 0.22), 0 0 8px rgba(46, 196, 182, 0.9);
+  }
+
+  /* One pill of glass holds every window control. */
+  .tools {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    height: var(--row);
+    padding: 0 3px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--fill);
+    box-shadow: var(--top-light), var(--bottom-shade), 0 6px 14px -10px rgba(0, 0, 0, 0.7);
+    cursor: default;
+  }
+  .tools-sep { width: 1px; height: 14px; margin: 0 2px; background: rgba(255, 255, 255, 0.24); }
+  .tool {
+    width: 26px;
     height: 26px;
-    border-radius: 7px;
-    border: 1px solid var(--border);
-    background: var(--bg-card);
-    color: var(--text-muted);
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink-2);
+    cursor: pointer;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    cursor: pointer;
-    flex-shrink: 0;
-    transition: all 0.15s;
+    transition: background 0.2s ease, color 0.2s ease;
   }
-  .nav-arrow:hover:not(:disabled) {
-    border-color: var(--border-strong);
-    color: var(--text);
-    background: var(--bg-hover);
-  }
-  .nav-arrow:disabled { opacity: 0.35; cursor: default; }
+  .tool:hover:not(:disabled) { background: rgba(255, 255, 255, 0.2); color: #fff; }
+  .tool.on { background: rgba(183, 255, 60, 0.2); color: var(--lime); }
+  .tool.close:hover:not(:disabled) { background: var(--amber); color: var(--base); }
+  .tool:disabled { opacity: 0.4; cursor: default; }
 
-  .account-pills {
+  /* ---------- Body ---------- */
+  .body {
+    position: relative;
+    z-index: 1;
     flex: 1;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 4px;
-    overflow: visible;
-    padding: 1px 0;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 10px 2px;
   }
+  .body::-webkit-scrollbar { width: 4px; }
+  .body::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.24); border-radius: 99px; }
+  .stack { display: flex; flex-direction: column; gap: var(--gap); padding-bottom: 8px; }
 
-  .pill {
+  /* ---------- Buttons: one row height, icons for actions ---------- */
+  .btn {
+    position: relative;
+    overflow: hidden;
+    height: var(--row);
+    padding: 0 13px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--fill);
+    box-shadow: var(--top-light), var(--bottom-shade), 0 6px 14px -10px rgba(0, 0, 0, 0.7);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    padding: 4px 9px;
-    border-radius: 8px;
-    border: 1px solid var(--border);
-    background: var(--bg-card);
-    color: var(--text-muted);
-    font-size: 11.5px;
-    font-weight: 600;
-    cursor: pointer;
+    justify-content: center;
+    gap: 6px;
+    flex-shrink: 0;
+    /* animate the cheap properties only */
+    transition: background 0.25s ease, box-shadow 0.25s ease, transform 0.25s var(--ease);
+  }
+  .btn:hover:not(:disabled) {
+    background: var(--fill-hover);
+    transform: translateY(-1px);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.52), var(--bottom-shade), 0 10px 18px -10px rgba(0, 0, 0, 0.75);
+  }
+  .btn:active:not(:disabled) { transform: translateY(0) scale(0.98); }
+  .btn:disabled { opacity: 0.45; cursor: default; }
+  .btn.icon { width: var(--row); padding: 0; }
+  .btn.grow { flex: 1; min-width: 0; }
+  .btn.sm { height: 26px; padding: 0 10px; font-size: 11.5px; }
+  /* The one primary action of a screen: lime, with near-black lettering. It is almost
+     opaque so the label stays readable whatever is behind the window. */
+  .btn.primary {
+    border-color: rgba(214, 255, 138, 0.9);
+    background: linear-gradient(180deg, rgba(198, 255, 96, 0.96), rgba(170, 242, 44, 0.94));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 0 -1px 0 rgba(0, 0, 0, 0.16), 0 10px 20px -10px rgba(183, 255, 60, 0.4);
+    color: var(--base);
+    text-shadow: none;
+  }
+  .btn.primary:disabled { opacity: 1; background: color-mix(in srgb, var(--lime) 50%, var(--ink)); box-shadow: none; }
+  .btn.primary:hover:not(:disabled) {
+    background: linear-gradient(180deg, rgba(212, 255, 130, 0.98), rgba(183, 255, 60, 0.96));
+  }
+  /* Specular sweep: a glint crosses the primary button when the pointer arrives. */
+  .btn.primary::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -60%;
+    width: 45%;
+    height: 100%;
+    background: linear-gradient(105deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+    transform: skewX(-15deg);
+    pointer-events: none;
+  }
+  .btn.primary:hover:not(:disabled)::after { animation: sweep 0.9s var(--ease); }
+  @keyframes sweep { to { left: 120%; } }
+  .btn.danger {
+    border-color: var(--amber);
+    background: var(--well-deep);
+    color: var(--amber);
+  }
+  .btn.danger:hover:not(:disabled) { background: var(--amber); color: var(--base); text-shadow: none; }
+
+  .chip {
+    height: 20px;
+    padding: 0 8px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--well-deep);
+    color: var(--ink-2);
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
     white-space: nowrap;
-    transition: all 0.15s;
+    display: inline-flex;
+    align-items: center;
     flex-shrink: 0;
   }
-  .pill:hover {
-    border-color: rgba(148, 163, 184, 0.3);
-    color: var(--text);
-  }
-  .pill.selected {
-    background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(129, 140, 248, 0.22));
-    border-color: rgba(56, 189, 248, 0.52);
-    color: #f8fafc;
-  }
-  .pill.add-pill {
-    border-style: dashed;
-    color: var(--accent);
-    background: rgba(56, 189, 248, 0.06);
-  }
-  .cred-key {
-    color: var(--green, #34d399);
-    font-size: 10px;
-    line-height: 1;
-  }
-  .pill.add-pill:hover {
-    background: rgba(56, 189, 248, 0.16);
-    border-color: var(--accent);
-  }
-  .health-dot {
-    width: 6.5px;
-    height: 6.5px;
-    border-radius: 50%;
-    flex-shrink: 0;
-  }
-  .h-good { background: var(--green); box-shadow: 0 0 5px rgba(52, 211, 153, 0.6); }
-  .h-warn { background: var(--amber); box-shadow: 0 0 5px rgba(251, 191, 36, 0.5); }
-  .h-low  { background: var(--red);   box-shadow: 0 0 5px rgba(251, 113, 133, 0.5); }
-  .h-none { background: var(--text-dim); }
+  .chip.live { color: var(--live); border-color: rgba(46, 196, 182, 0.65); }
+  button.chip { cursor: pointer; transition: box-shadow 0.2s ease; }
+  /* Secondary calls to action are outlined, so the filled lime stays with the primary button. */
+  .chip.act { color: var(--lime); border-color: rgba(183, 255, 60, 0.7); }
+  .chip.act:hover:not(:disabled) { box-shadow: inset 0 0 0 99px rgba(183, 255, 60, 0.18); }
+  .chip.act:disabled { opacity: 0.45; cursor: default; }
 
-  /* Card */
-  .card {
-    background: var(--bg-card);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 10px 11px;
-  }
-
-  .account-header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .acc-identity {
-    min-width: 0;
-    flex: 1;
-  }
-  .acc-name-row {
+  /* ---------- Notices ---------- */
+  .notice {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
+    min-height: var(--row);
+    padding: 6px 6px 6px 12px;
+    border-radius: var(--r);
+    border: 1px solid var(--line);
+    background: var(--fill);
+    box-shadow: var(--top-light);
+    font-size: 11.5px;
   }
-  .acc-label {
-    font-weight: 700;
+  .notice > span { flex: 1; min-width: 0; }
+  .notice.info { border-color: rgba(46, 196, 182, 0.6); background-image: linear-gradient(rgba(46, 196, 182, 0.2), rgba(46, 196, 182, 0.2)); }
+  .notice.warn { border-color: rgba(255, 183, 3, 0.6); background-image: linear-gradient(rgba(255, 183, 3, 0.16), rgba(255, 183, 3, 0.16)); }
+  .notice.error { border-color: var(--amber); background: var(--well-deep); padding-right: 12px; }
+  .notice.error .ico { color: var(--amber); }
+
+  /* ---------- Account dropdown ---------- */
+  .switcher { display: flex; align-items: center; gap: var(--gap); }
+  .btn.account-toggle { background: var(--well); gap: 8px; }
+  .account-name { flex: 1; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .switcher:has(:popover-open) .chevron { transform: rotate(180deg); }
+  .account-menu {
+    position: fixed;
+    inset: var(--menu-top) 10px auto;
+    width: auto;
+    max-height: min(300px, calc(100vh - var(--menu-top) - 10px));
+    margin: 0;
+    padding: 4px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+    background: color-mix(in srgb, var(--navy) 70%, var(--base));
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: var(--r);
+    box-shadow: var(--top-light), 0 10px 24px rgba(0, 0, 0, 0.42);
+  }
+  .account-option {
+    width: 100%;
+    min-height: 36px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 7px 10px;
+    text-align: left;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    cursor: pointer;
+  }
+  .account-option:hover { background: rgba(255, 255, 255, 0.1); }
+  .account-option:focus-visible { outline-offset: -2px; }
+  .account-option[aria-current] { background: rgba(183, 255, 60, 0.13); }
+  .account-option:not([aria-current])::after { content: ''; flex: 0 0 14px; }
+  .account-option .check { color: var(--lime); }
+  .account-address { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .account-address strong { display: block; font-weight: 600; }
+  .ico.is-live { color: var(--live); }
+  .ico.is-saved { color: var(--ink-3); }
+  .hdot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .h-good { background: var(--ok); }
+  .h-warn { background: var(--warn); }
+  .h-low { background: var(--bad); box-shadow: 0 0 0 1px var(--base), 0 0 0 2px var(--amber); }
+  .h-none { background: var(--ink-3); }
+
+  /* ---------- Account panel ---------- */
+  .who-row { display: flex; align-items: center; gap: 10px; }
+  .avatar {
+    position: relative;
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.34);
+    background: linear-gradient(145deg, rgba(46, 196, 182, 0.6), rgba(46, 196, 182, 0.24));
+    box-shadow: var(--top-light), 0 6px 12px -8px rgba(0, 0, 0, 0.8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
     font-size: 13px;
-    color: var(--text);
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .avatar.on::after {
+    content: "";
+    position: absolute;
+    right: -3px;
+    bottom: -3px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--live);
+    border: 2px solid var(--base);
+  }
+  .who { flex: 1; min-width: 0; }
+  .who-name { display: flex; align-items: center; gap: 4px; min-width: 0; }
+  .who-label {
+    font-size: 13.5px;
+    font-weight: 700;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .badge {
-    font-size: 9.5px;
-    font-weight: 700;
-    padding: 1px 6px;
-    border-radius: 5px;
-    letter-spacing: 0.3px;
-    flex-shrink: 0;
-  }
-  .badge-live {
-    background: rgba(52, 211, 153, 0.16);
-    color: var(--green);
-    border: 1px solid rgba(52, 211, 153, 0.32);
-  }
-  .badge-cached {
-    background: rgba(251, 191, 36, 0.14);
-    color: var(--amber);
-    border: 1px solid rgba(251, 191, 36, 0.28);
-  }
-  .acc-email {
-    font-size: 11px;
-    color: var(--text-muted);
+  .who-mail {
+    font-size: 10.5px;
+    color: var(--ink-3);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     margin-top: 1px;
   }
-  .acc-meta {
-    font-size: 10.5px;
-    color: var(--text-dim);
-    margin-top: 2px;
-  }
-  .acc-actions {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    flex-shrink: 0;
-  }
-
-  .btn {
-    border: 1px solid var(--border);
-    background: rgba(30, 41, 59, 0.85);
-    color: var(--text);
-    border-radius: 8px;
-    padding: 5px 9px;
-    font-size: 11.5px;
-    font-weight: 600;
+  .mini {
+    width: 20px;
+    height: 20px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ink-3);
     cursor: pointer;
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    transition: all 0.15s;
-    white-space: nowrap;
+    justify-content: center;
+    flex-shrink: 0;
   }
-  .btn:hover:not(:disabled) {
-    background: var(--bg-hover);
-    border-color: rgba(148, 163, 184, 0.32);
-  }
-  .btn:disabled { opacity: 0.45; cursor: default; }
-  .btn-primary {
-    background: linear-gradient(135deg, #0284c7, #4f46e5);
-    border-color: rgba(125, 211, 252, 0.35);
-    color: #fff;
-  }
-  .btn-primary:hover:not(:disabled) {
-    filter: brightness(1.12);
-    border-color: rgba(125, 211, 252, 0.6);
-  }
-  .btn-danger {
-    background: rgba(225, 29, 72, 0.16);
-    border-color: rgba(251, 113, 133, 0.35);
-    color: #fda4af;
-  }
-  .btn-danger:hover:not(:disabled) {
-    background: rgba(225, 29, 72, 0.28);
-  }
-  .btn-sm { padding: 3.5px 8px; font-size: 11px; }
-
-  .switch-callout {
-    margin-top: 8px;
-    padding-top: 8px;
-    border-top: 1px dashed var(--border);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .switch-callout span {
-    font-size: 11px;
-    color: var(--text-muted);
-  }
-
-  /* Quota Groups */
-  .group-card {
-    background: var(--bg-card);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 10px 11px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .group-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-  }
-  .group-title {
-    font-weight: 700;
-    font-size: 12px;
-    color: #e2e8f0;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .group-models {
-    font-size: 10.5px;
-    color: var(--text-dim);
-    margin-top: -4px;
-    line-height: 1.35;
-  }
-
-  .bucket {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-  .bucket-top {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 6px;
-  }
-  .bucket-name {
-    font-size: 11.5px;
-    color: var(--text-muted);
-    font-weight: 500;
-  }
-  .bucket-right {
-    display: flex;
-    align-items: baseline;
-    gap: 7px;
-  }
-  .bucket-reset {
-    font-size: 10.5px;
-    color: var(--text-dim);
-  }
-  .bucket-reset.ready {
-    color: var(--green);
-    font-weight: 600;
-  }
-  .bucket-pct {
-    font-family: "Cascadia Code", "Consolas", monospace;
-    font-size: 12px;
-    font-weight: 700;
-    min-width: 34px;
-    text-align: right;
-  }
-
-  .bar-track {
+  .mini:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+  .mini .ico { width: 11px; height: 11px; }
+  .rename {
     width: 100%;
-    height: 7px;
-    background: rgba(15, 23, 42, 0.9);
-    border-radius: 999px;
-    overflow: hidden;
-    border: 1px solid rgba(148, 163, 184, 0.08);
-  }
-  .bar-fill {
-    height: 100%;
-    border-radius: 999px;
-    transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .fill-good { background: linear-gradient(90deg, #0ea5e9, #34d399); }
-  .fill-warn { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
-  .fill-low  { background: linear-gradient(90deg, #e11d48, #fb7185); }
-
-  /* Credits Card */
-  .credits-card {
-    background: linear-gradient(135deg, rgba(20, 29, 47, 0.95), rgba(30, 27, 65, 0.85));
-    border: 1px solid rgba(129, 140, 248, 0.24);
-    border-radius: var(--radius);
-    padding: 9px 11px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .credits-left {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-  .credits-label {
-    font-size: 11px;
-    color: #c7d2fe;
+    height: 24px;
+    padding: 0 8px;
+    border-radius: 8px;
+    border: 1px solid rgba(183, 255, 60, 0.85);
+    background: rgba(12, 13, 17, 0.6);
+    color: var(--ink);
+    font: inherit;
+    font-size: 12.5px;
     font-weight: 600;
+    outline: none;
+    user-select: text;
+    -webkit-user-select: text;
   }
-  .credits-val {
-    font-family: "Cascadia Code", "Consolas", monospace;
-    font-size: 15px;
-    font-weight: 700;
-    color: #fff;
+  .credit {
+    padding: 4px 10px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--well);
+    box-shadow: var(--top-light);
+    text-align: right;
+    flex-shrink: 0;
   }
-  .credits-sub {
-    font-size: 10.5px;
-    color: var(--text-muted);
+  button.credit { cursor: pointer; transition: background 0.2s ease; }
+  button.credit:hover { background: rgba(255, 255, 255, 0.16); }
+  .credit-n { display: block; font-size: 15px; font-weight: 700; line-height: 1.15; }
+  .credit-l {
+    display: block;
+    font-size: 9px;
+    font-weight: 600;
+    color: var(--ink-3);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
   }
+  .actions { display: flex; align-items: center; gap: var(--gap); margin-top: 11px; }
+  .hint { margin-top: 7px; font-size: 10.5px; color: var(--ink-3); text-align: center; }
 
-  /* Compare All view */
-  .compare-item {
-    background: var(--bg-card);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 8px 10px;
-    cursor: pointer;
-    transition: border-color 0.15s;
-  }
-  .compare-item:hover { border-color: var(--border-strong); }
-  .compare-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 6px;
-  }
-  .compare-bars {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 7px;
-  }
-  .mini-metric {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-  }
-  .mini-metric-top {
-    display: flex;
-    justify-content: space-between;
-    font-size: 10.5px;
-    color: var(--text-muted);
-  }
-  .mini-metric .bar-track { height: 5px; }
-
-  /* Compact Mode */
-  .compact-body {
-    padding: 8px 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-  }
-  .compact-acc-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-  }
-  .compact-acc-center {
+  /* ---------- Quota ---------- */
+  .q-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 9px; }
+  .q-title { font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .q-models {
     flex: 1;
     min-width: 0;
-    text-align: center;
-  }
-  .compact-acc-name {
-    font-weight: 700;
-    font-size: 12px;
+    font-size: 10px;
+    color: var(--ink-3);
+    text-align: right;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .compact-bars {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .q-top { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+  .q-pct {
+    font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif;
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.02em;
   }
+  .q-pct small { font-size: 11px; font-weight: 600; margin-left: 1px; }
+  .q-win { font-size: 10.5px; font-weight: 600; color: var(--ink-2); }
+  .q-reset { margin-top: 5px; font-size: 10px; color: var(--ink-3); white-space: nowrap; }
+  .q-reset.ready { color: var(--ok); font-weight: 600; }
+  .c-good { color: var(--ok); }
+  .c-warn { color: var(--warn); }
+  .c-low { color: var(--bad); }
 
-  /* Settings */
-  .settings-list {
+  /* A meter is a channel cut into the glass, with a lit fill. */
+  .meter {
+    height: 6px;
+    margin-top: 6px;
+    border-radius: 999px;
+    background: rgba(12, 13, 17, 0.5);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.14);
+    overflow: hidden;
+  }
+  .meter > i {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+    transition: width 0.45s var(--ease);
+  }
+  .f-good { background: linear-gradient(90deg, var(--teal), var(--lime)); }
+  .f-warn { background: var(--warn); }
+  .f-low { background: repeating-linear-gradient(115deg, var(--bad) 0 4px, var(--base) 4px 6px); }
+
+  /* ---------- Compare ---------- */
+  .pane.pick {
+    cursor: pointer;
+    transition: background 0.25s ease, box-shadow 0.25s ease, transform 0.25s var(--ease);
+  }
+  .pane.pick:hover {
+    background: var(--fill-hover);
+    transform: translateY(-2px);
+    box-shadow: 0 16px 30px -14px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.5), var(--bottom-shade);
+  }
+  .pick-top { display: flex; align-items: center; gap: 7px; margin-bottom: 9px; }
+  .pick-name {
+    flex: 1;
+    min-width: 0;
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mm-top { display: flex; justify-content: space-between; gap: 6px; font-size: 10.5px; color: var(--ink-2); }
+  .mm-top b { font-weight: 700; }
+
+  /* ---------- Settings ---------- */
+  .view-head { display: flex; align-items: center; justify-content: space-between; padding: 0 2px; }
+  .view-head b { font-size: 13px; }
+  .rows { padding: 2px 12px; }
+  .set {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .set:last-child { border-bottom: 0; }
+  .set-title { font-size: 12px; font-weight: 600; }
+  .set-desc { font-size: 10.5px; color: var(--ink-3); margin-top: 1px; word-break: break-word; }
+  .switch { position: relative; width: 38px; height: 22px; flex-shrink: 0; }
+  .switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+  .knob {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: rgba(12, 13, 17, 0.5);
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.55);
+    transition: background 0.25s ease, border-color 0.25s ease;
+  }
+  .knob::before {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: linear-gradient(180deg, #fff, #e4e5ea);
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
+    transition: transform 0.3s var(--ease), background 0.25s ease;
+  }
+  .switch input:checked + .knob {
+    border-color: rgba(214, 255, 138, 0.9);
+    background: linear-gradient(180deg, rgba(198, 255, 96, 0.96), rgba(170, 242, 44, 0.94));
+  }
+  /* On: a near-black knob on lime, so the state does not rely on colour alone. */
+  .switch input:checked + .knob::before { transform: translateX(16px); background: var(--base); }
+  .switch input:focus-visible + .knob { outline: 2px solid #fff; outline-offset: 1px; }
+  .pick-list {
+    height: 26px;
+    padding: 0 6px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: rgba(12, 13, 17, 0.6);
+    color: var(--ink);
+    font: inherit;
+    font-size: 11.5px;
+    outline: none;
+    flex-shrink: 0;
+  }
+  .pick-list option { background: var(--navy); color: var(--ink); }
+  .pair { display: flex; gap: var(--gap); }
+
+  /* ---------- Empty ---------- */
+  .empty { text-align: center; padding: 20px 16px 18px; }
+  .empty .brand-mark { width: 26px; height: 26px; }
+  .empty b { display: block; font-size: 13.5px; margin: 8px 0 3px; }
+  .empty p { font-size: 11.5px; color: var(--ink-2); line-height: 1.45; margin-bottom: 13px; }
+  .muted { color: var(--ink-2); text-align: center; font-size: 11.5px; }
+
+  /* ---------- Footer: one quiet line ---------- */
+  .foot {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    height: 24px;
+    padding: 0 14px;
+    font-size: 10px;
+    color: var(--ink-2);
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .foot span { overflow: hidden; text-overflow: ellipsis; }
+
+  /* ---------- Compact ---------- */
+  .compact .bar { height: 38px; }
+  .compact .tools { height: 28px; }
+  .compact .tool { width: 22px; height: 22px; }
+  .mini-body {
+    position: relative;
+    z-index: 1;
     display: flex;
     flex-direction: column;
     gap: 7px;
+    padding: 0 10px 9px;
   }
-  .setting-row {
+  .mini-row { display: flex; align-items: center; gap: 6px; }
+  .mini-name {
+    flex: 1;
+    min-width: 0;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 8px 10px;
-    background: var(--bg-card);
-    border: 1px solid var(--border);
-    border-radius: 9px;
-  }
-  .setting-title { font-weight: 600; font-size: 12px; }
-  .setting-desc { font-size: 10.5px; color: var(--text-dim); }
-
-  .switch {
-    position: relative;
-    width: 34px;
-    height: 19px;
-    flex-shrink: 0;
-  }
-  .switch input { opacity: 0; width: 0; height: 0; }
-  .slider {
-    position: absolute;
-    inset: 0;
-    background: #334155;
-    border-radius: 999px;
-    cursor: pointer;
-    transition: 0.2s;
-  }
-  .slider:before {
-    content: "";
-    position: absolute;
-    height: 13px;
-    width: 13px;
-    left: 3px;
-    bottom: 3px;
-    background: #fff;
-    border-radius: 50%;
-    transition: 0.2s;
-  }
-  .switch input:checked + .slider { background: #0284c7; }
-  .switch input:checked + .slider:before { transform: translateX(15px); }
-
-  select.ctrl-select {
-    background: #0f172a;
-    color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 3px 6px;
-    font-size: 11.5px;
-    outline: none;
-  }
-
-  /* Empty state */
-  .empty {
-    text-align: center;
-    padding: 24px 12px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
-  }
-  .empty p { color: var(--text-muted); font-size: 12px; max-width: 260px; }
-
-  /* Footer */
-  .footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 6px 11px;
-    background: rgba(15, 23, 42, 0.65);
-    border-top: 1px solid var(--border);
-    font-size: 10.5px;
-    color: var(--text-dim);
-    flex-shrink: 0;
-  }
-
-  /* Inline rename input */
-  .rename-input {
-    background: #0f172a;
-    color: var(--text);
-    border: 1px solid var(--accent);
-    border-radius: 5px;
-    padding: 2px 6px;
+    justify-content: center;
+    gap: 6px;
     font-size: 12px;
-    width: 135px;
-    outline: none;
+    font-weight: 700;
+  }
+  .mini-name > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nav {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--fill);
+    box-shadow: var(--top-light);
+    color: var(--ink-2);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: background 0.2s ease;
+  }
+  .nav:hover:not(:disabled) { background: var(--fill-hover); color: #fff; }
+  .nav:disabled { opacity: 0.35; cursor: default; }
+  .nav .ico { width: 12px; height: 12px; }
+  .mini-foot { display: flex; justify-content: space-between; font-size: 10px; color: var(--ink-3); }
+
+  /* Motion is decoration: stop it when asked. */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; }
+    .app[data-enter] .pane, .btn.primary:hover::after { animation: none !important; }
+    .spin { animation-duration: 1.6s; }
   }
 </style>
 </head>
@@ -713,39 +737,82 @@
 <div class="app" id="app"></div>
 
 <script>
+/* ---------- Which glass are we? ---------- */
+// glass: the host made the window see-through and Windows frosts the desktop behind it.
+// page:  an ordinary opaque window; the page paints its own backdrop to frost.
+// solid: reduced transparency (or ?reduced=1 when testing) - opaque panels, no frost.
+(function pickMaterial() {
+  const root = document.documentElement;
+  const reduced = window.matchMedia('(prefers-reduced-transparency: reduce)');
+  const forced = /[?&]reduced=1/.test(location.search);
+  const apply = () => {
+    root.classList.remove('glass', 'page', 'solid');
+    root.classList.add((reduced.matches || forced) ? 'solid' : (window.__glassWindow ? 'glass' : 'page'));
+  };
+  apply();
+  if (reduced.addEventListener) reduced.addEventListener('change', apply);
+})();
+
 let state = null;
 let viewMode = 'detail'; // 'detail' | 'compare' | 'settings'
 let editingEmail = null;
+let confirmRemove = null;
+let confirmTimer = null;
+let lastFitHeight = 0;
+let lastEnterKey = '';
 
+/* ---------- Helpers ---------- */
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   })[c]);
 }
-
 function pctFromFrac(f) {
-  const n = Math.round(Math.max(0, Math.min(1, Number(f || 0))) * 100);
-  return n;
+  return Math.round(Math.max(0, Math.min(1, Number(f || 0))) * 100);
 }
-
 function levelClass(pct) {
   if (pct >= 60) return 'good';
   if (pct >= 25) return 'warn';
   return 'low';
 }
 
-function colorForLevel(lvl) {
-  if (lvl === 'good') return '#34d399';
-  if (lvl === 'warn') return '#fbbf24';
-  return '#fb7185';
+const ICON = {
+  sync: '<polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>',
+  shrink: '<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/>',
+  expand: '<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+  minus: '<line x1="5" y1="12" x2="19" y2="12"/>',
+  close: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+  plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  swap: '<polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>',
+  key: '<circle cx="7.5" cy="15.5" r="3.5"/><path d="M10 13L20 3"/><path d="M16.5 6.5L19 9"/><path d="M13.5 9.5L16 12"/>',
+  zap: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+  pencil: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/>',
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
+  trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/>',
+  login: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/>',
+  left: '<polyline points="15 18 9 12 15 6"/>',
+  right: '<polyline points="9 18 15 12 9 6"/>',
+  down: '<polyline points="6 9 12 15 18 9"/>',
+  check: '<polyline points="4 12 9 17 20 6"/>',
+  back: '<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>',
+  power: '<path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/>',
+  alert: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>',
+};
+function svg(name, cls) {
+  return `<svg class="ico ${cls || ''}" viewBox="0 0 24 24" aria-hidden="true">${ICON[name]}</svg>`;
 }
+const MARK = `<svg class="brand-mark" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+  <defs><linearGradient id="mk" x1="0" y1="0" x2="24" y2="24"><stop offset="0%" stop-color="#b7ff3c"/><stop offset="100%" stop-color="#ffb703"/></linearGradient></defs>
+  <path d="M12 2C12.8 8.2 15.8 11.2 22 12C15.8 12.8 12.8 15.8 12 22C11.2 15.8 8.2 12.8 2 12C8.2 11.2 11.2 8.2 12 2Z" fill="url(#mk)"/></svg>`;
 
 function formatCountdown(isoStr) {
-  if (!isoStr) return '';
+  if (!isoStr) return null;
   const target = Date.parse(isoStr);
-  if (Number.isNaN(target)) return '';
+  if (Number.isNaN(target)) return null;
   const diffMs = target - Date.now();
-  if (diffMs <= 0) return { text: 'Đã đến giờ reset ✨', ready: true };
+  if (diffMs <= 0) return { text: 'Đã đến giờ reset', ready: true };
   const totalMin = Math.floor(diffMs / 60000);
   const days = Math.floor(totalMin / 1440);
   const hours = Math.floor((totalMin % 1440) / 60);
@@ -756,503 +823,455 @@ function formatCountdown(isoStr) {
   else txt += `${Math.max(1, mins)}p`;
   return { text: txt, ready: false };
 }
-
 function formatRelativeTime(isoStr) {
-  if (!isoStr) return 'Chưa đồng bộ';
+  if (!isoStr) return 'chưa đồng bộ';
   const ts = Date.parse(isoStr);
   if (Number.isNaN(ts)) return '';
   const sec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
-  if (sec < 30) return 'Vừa xong';
+  if (sec < 60) return 'vừa xong';
   if (sec < 3600) return `${Math.floor(sec / 60)} phút trước`;
   if (sec < 86400) return `${Math.floor(sec / 3600)} giờ trước`;
   return `${Math.floor(sec / 86400)} ngày trước`;
 }
-
-function bucketLabel(b) {
-  if (b.window === '5h') return 'Giới hạn 5 giờ';
-  if (b.window === 'weekly') return 'Giới hạn tuần';
+function windowLabel(b) {
+  if (b.window === '5h') return '5 giờ';
+  if (b.window === 'weekly') return 'Tuần';
   return b.name || 'Quota';
 }
-
+// 5-hour window first: it is the one that runs out during a working session.
+function orderedBuckets(g) {
+  const rank = b => (b.window === '5h' ? 0 : b.window === 'weekly' ? 1 : 2);
+  return [...(g.buckets || [])].sort((a, b) => rank(a) - rank(b));
+}
+function initials(acc) {
+  const src = (acc.label || acc.email || '?').replace(/@.*/, '');
+  const parts = src.split(/[\s._-]+/).filter(Boolean);
+  const a = parts[0] ? parts[0][0] : '?';
+  const b = parts[1] ? parts[1][0] : ((parts[0] && parts[0][1]) || '');
+  return (a + b).toUpperCase();
+}
 function shortGroupName(name) {
   if (!name) return 'Model';
   if (name.toLowerCase().includes('gemini')) return 'Gemini';
   if (name.toLowerCase().includes('claude')) return 'Claude/GPT';
   return name;
 }
-
 function accountHealth(acc) {
   if (!acc || !acc.groups || acc.groups.length === 0) return 'none';
   let minPct = 100;
   for (const g of acc.groups) {
     for (const b of (g.buckets || [])) {
       let p = pctFromFrac(b.remaining_fraction);
-      if (b.reset_time && Date.parse(b.reset_time) <= Date.now()) {
-        p = 100;
-      }
+      if (b.reset_time && Date.parse(b.reset_time) <= Date.now()) p = 100;
       if (p < minPct) minPct = p;
     }
   }
   return levelClass(minPct);
 }
-
 function getSelectedAccount() {
   if (!state || !state.accounts || state.accounts.length === 0) return null;
   const found = state.accounts.find(a => a.email.toLowerCase() === (state.selected_email || '').toLowerCase());
   return found || state.accounts[0];
 }
-
 function isActiveEmail(email) {
   return !!(state && state.active_email && email && state.active_email.toLowerCase() === email.toLowerCase());
 }
-
-function renderTitleBar() {
-  const s = state.settings || {};
-  const hasActive = !!state.active_email;
-  return `
-    <div class="titlebar" id="dragBar">
-      <div class="brand">
-        <svg class="brand-icon" viewBox="0 0 24 24" fill="none">
-          <defs>
-            <linearGradient id="sp" x1="0" y1="0" x2="24" y2="24">
-              <stop offset="0%" stop-color="#38bdf8"/>
-              <stop offset="100%" stop-color="#818cf8"/>
-            </linearGradient>
-          </defs>
-          <path d="M12 2C12.8 8.2 15.8 11.2 22 12C15.8 12.8 12.8 15.8 12 22C11.2 15.8 8.2 12.8 2 12C8.2 11.2 11.2 8.2 12 2Z" fill="url(#sp)"/>
-        </svg>
-        <span class="brand-title">AGY Quota</span>
-        ${hasActive
-          ? `<span class="live-pill" title="Đã kết nối phiên agy đang đăng nhập"><span class="dot"></span>LIVE</span>`
-          : `<span class="live-pill offline" title="agy hiện chưa đăng nhập — bấm để đăng nhập" onclick="window.loginNewAccount()"><span class="dot"></span>CHƯA LOGIN</span>`
-        }
-      </div>
-      <div class="win-actions">
-        <button class="icon-btn ${s.always_on_top ? 'active' : ''}" title="Ghim trên cùng (Always on Top)" onclick="toggleTopmost()">
-          <svg viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
-        </button>
-        <button class="icon-btn ${s.compact_mode ? 'active' : ''}" title="${s.compact_mode ? 'Mở rộng giao diện' : 'Chế độ thu gọn (Compact)'}" onclick="toggleCompact()">
-          <svg viewBox="0 0 24 24">${s.compact_mode
-            ? '<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>'
-            : '<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/>'
-          }</svg>
-        </button>
-        ${!s.compact_mode ? `
-        <button class="icon-btn ${viewMode === 'settings' ? 'active' : ''}" title="Cài đặt & Bật/Tắt" onclick="toggleSettings()">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        </button>` : ''}
-        <button class="icon-btn" title="Thu gọn xuống Taskbar" onclick="window.minimizeWindow()">
-          <svg viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/></svg>
-        </button>
-        <button class="icon-btn" title="Ẩn xuống khay hệ thống (System Tray — bấm icon góc phải để mở lại)" onclick="window.hideToTray()">
-          <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
-        </button>
-        <button class="icon-btn danger" title="${s.close_to_tray ? 'Ẩn xuống khay hệ thống (có thể đổi trong Cài đặt)' : 'Tắt hẳn ứng dụng'}" onclick="handleCloseClick()">
-          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
-      </div>
-    </div>
-  `;
+function fiveHour(g) {
+  return (g.buckets || []).find(b => b.window === '5h') || (g.buckets || [])[0];
+}
+function switchTip(acc) {
+  return acc.has_credential ? 'Chuyển tức thì, không mở trình duyệt' : 'Mở trình duyệt đăng nhập một lần';
 }
 
+/* ---------- Header ---------- */
+function renderBar() {
+  const s = state.settings || {};
+  const busy = state.is_syncing || state.is_auth_flow;
+  const status = state.active_email
+    ? `<span class="dot" title="agy đang đăng nhập: ${esc(state.active_email)}"></span>`
+    : `<button class="chip act" title="agy chưa đăng nhập — bấm để đăng nhập" ${state.is_auth_flow ? 'disabled' : ''} onclick="window.loginNewAccount()">ĐĂNG NHẬP</button>`;
+  const compactLabel = s.compact_mode ? 'Mở rộng' : 'Thu gọn';
+
+  return `
+    <div class="bar" id="dragBar">
+      <div class="brand">${MARK}<span class="brand-name">AGY Quota</span>${status}</div>
+      <div class="tools" role="group" aria-label="Widget">
+        <button class="tool" title="Đồng bộ quota ngay (F5)" aria-label="Đồng bộ" ${busy ? 'disabled' : ''} onclick="window.syncNow()">${svg('sync', state.is_syncing ? 'spin' : '')}</button>
+        <button class="tool ${s.compact_mode ? 'on' : ''}" title="${compactLabel}" aria-label="${compactLabel}" onclick="toggleCompact()">${svg(s.compact_mode ? 'expand' : 'shrink')}</button>
+        <button class="tool ${viewMode === 'settings' && !s.compact_mode ? 'on' : ''}" title="Cài đặt" aria-label="Cài đặt" onclick="toggleSettings()">${svg('gear')}</button>
+        <span class="tools-sep"></span>
+        <button class="tool" title="Ẩn xuống khay hệ thống (bấm icon ở khay để mở lại)" aria-label="Ẩn xuống khay" onclick="window.hideToTray()">${svg('minus')}</button>
+        <button class="tool close" title="${s.close_to_tray ? 'Ẩn xuống khay hệ thống' : 'Thoát ứng dụng'}" aria-label="Đóng" onclick="handleCloseClick()">${svg('close')}</button>
+      </div>
+    </div>`;
+}
+
+/* ---------- Compact ---------- */
 function renderCompactBody() {
   const acc = getSelectedAccount();
   const multi = (state.accounts || []).length > 1;
-  const live = acc && isActiveEmail(acc.email);
 
-  let metricsHTML = '<div style="text-align:center;color:var(--text-dim);font-size:11px;padding:6px 0;">Chưa có dữ liệu quota</div>';
+  let meters = '<div class="muted">Chưa có dữ liệu quota</div>';
   if (acc && acc.groups && acc.groups.length > 0) {
-    const items = [];
-    for (const g of acc.groups.slice(0, 2)) {
-      const b5 = (g.buckets || []).find(b => b.window === '5h') || (g.buckets || [])[0];
-      if (!b5) continue;
-      const pct = pctFromFrac(b5.remaining_fraction);
+    meters = `<div class="cols">${acc.groups.slice(0, 2).map(g => {
+      const b = fiveHour(g);
+      if (!b) return '';
+      const pct = pctFromFrac(b.remaining_fraction);
       const lvl = levelClass(pct);
-      items.push(`
-        <div class="mini-metric">
-          <div class="mini-metric-top">
-            <span>${esc(shortGroupName(g.name))} (5h)</span>
-            <strong style="color:${colorForLevel(lvl)}">${pct}%</strong>
-          </div>
-          <div class="bar-track"><div class="bar-fill fill-${lvl}" style="width:${pct}%"></div></div>
-        </div>
-      `);
-    }
-    metricsHTML = `<div class="compact-bars">${items.join('')}</div>`;
+      return `
+        <div>
+          <div class="mm-top"><span>${esc(shortGroupName(g.name))} · 5g</span><b class="c-${lvl}">${pct}%</b></div>
+          <div class="meter"><i class="f-${lvl}" style="width:${pct}%"></i></div>
+        </div>`;
+    }).join('')}</div>`;
   }
 
-  const creditText = (acc && acc.credits && acc.credits.available)
-    ? `Credits: <strong>${acc.credits.remaining_credits}</strong>`
-    : 'Credits: —';
+  let chip;
+  if (!acc) {
+    chip = `<button class="chip act" ${state.is_auth_flow ? 'disabled' : ''} onclick="window.loginNewAccount()">ĐĂNG NHẬP</button>`;
+  } else if (isActiveEmail(acc.email)) {
+    chip = '<span class="chip live">LIVE</span>';
+  } else {
+    chip = `<button class="chip act" title="${switchTip(acc)}" ${state.is_auth_flow ? 'disabled' : ''} onclick="window.switchAccountOAuth('${esc(acc.email)}')">${acc.has_credential ? 'CHUYỂN ⇄' : 'ĐĂNG NHẬP'}</button>`;
+  }
+  const credit = (acc && acc.credits && acc.credits.available) ? `${acc.credits.remaining_credits} credits` : '';
 
   return `
-    <div class="compact-body">
-      <div class="compact-acc-row">
-        <button class="nav-arrow" title="Tài khoản trước" ${multi ? '' : 'disabled'} onclick="cycleAcc(-1)">‹</button>
-        <div class="compact-acc-center">
-          <div class="compact-acc-name">
-            ${acc ? esc(acc.label || acc.email) : 'Chưa đăng nhập'}
-            ${acc ? `<span class="badge ${live ? 'badge-live' : 'badge-cached'}" style="margin-left:4px;${(!live && acc.has_credential) ? 'cursor:pointer;' : ''}" ${(!live && acc.has_credential) ? `title="Chuyển phiên tức thì (không cần trình duyệt)" onclick="window.switchAccountOAuth('${esc(acc.email)}')"` : ''}>${live ? 'LIVE' : (acc.has_credential ? 'CACHE ⇄' : 'CACHE')}</span>` : ''}
-          </div>
+    <div class="mini-body">
+      <div class="mini-row">
+        <button class="nav" title="Tài khoản trước (Alt+←)" aria-label="Tài khoản trước" ${multi ? '' : 'disabled'} onclick="cycleAcc(-1)">${svg('left')}</button>
+        <div class="mini-name">
+          <span title="${acc ? esc(acc.email) : ''}">${acc ? esc(acc.label || acc.email) : 'Chưa có tài khoản'}</span>
+          ${chip}
         </div>
-        <button class="nav-arrow" title="Tài khoản tiếp" ${multi ? '' : 'disabled'} onclick="cycleAcc(1)">›</button>
-        <button class="icon-btn" title="Làm mới" onclick="window.syncNow()">
-          <svg viewBox="0 0 24 24" class="${state.is_syncing ? 'spinner' : ''}"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-        </button>
+        <button class="nav" title="Tài khoản tiếp (Alt+→)" aria-label="Tài khoản tiếp" ${multi ? '' : 'disabled'} onclick="cycleAcc(1)">${svg('right')}</button>
       </div>
-      ${metricsHTML}
-      <div style="display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:var(--text-muted);">
-        <span>${creditText}</span>
+      ${meters}
+      <div class="mini-foot">
+        <span>${esc(credit)}</span>
         <span>${acc ? esc(formatRelativeTime(acc.last_synced)) : ''}</span>
       </div>
-    </div>
-  `;
+    </div>`;
 }
 
-function renderBanners() {
+/* ---------- Notices ---------- */
+function renderNotices() {
   let html = '';
   if (state.is_auth_flow) {
     html += `
-      <div class="banner info">
-        <div class="banner-left">
-          <div class="spinner"></div>
-          <span>${esc(state.auth_message || 'Đang chờ đăng nhập trên trình duyệt...')}</span>
-        </div>
-        <button class="btn btn-sm btn-danger" onclick="window.cancelAuth()">Hủy</button>
-      </div>
-    `;
-  } else if (state.is_syncing) {
-    html += `
-      <div class="banner info">
-        <div class="banner-left">
-          <div class="spinner"></div>
-          <span>Đang đồng bộ quota & credits từ agy CLI...</span>
-        </div>
-      </div>
-    `;
+      <div class="notice info">
+        ${svg('sync', 'spin')}
+        <span>${esc(state.auth_message || 'Đang chờ đăng nhập trên trình duyệt...')}</span>
+        <button class="btn sm" onclick="window.cancelAuth()">Hủy</button>
+      </div>`;
   }
   if (!state.active_email && !state.is_auth_flow && !state.is_syncing && (state.accounts || []).length > 0) {
     html += `
-      <div class="banner warn">
-        <div class="banner-left">
-          <span>Phiên agy hiện chưa đăng nhập (đang xem dữ liệu đã lưu)</span>
-        </div>
-        <button class="btn btn-sm btn-primary" onclick="window.loginNewAccount()">Đăng nhập</button>
-      </div>
-    `;
+      <div class="notice warn">
+        <span>agy chưa đăng nhập — đang xem dữ liệu đã lưu</span>
+        <button class="btn sm primary" onclick="window.loginNewAccount()">Đăng nhập</button>
+      </div>`;
   }
   if (state.last_error) {
-    html += `
-      <div class="banner error">
-        <div class="banner-left"><span>⚠ ${esc(state.last_error)}</span></div>
-      </div>
-    `;
+    html += `<div class="notice error">${svg('alert')}<span>${esc(state.last_error)}</span></div>`;
   }
   return html;
 }
 
-function renderSwitcherBar() {
+/* ---------- Account dropdown ---------- */
+function sessionIcon(acc) {
+  if (isActiveEmail(acc.email)) return svg('zap', 'is-live');
+  return acc.has_credential ? svg('key', 'is-saved') : '';
+}
+function renderSwitcher() {
   const accounts = state.accounts || [];
   const selected = getSelectedAccount();
-  const multi = accounts.length > 1;
-
-  const pills = accounts.map(acc => {
-    const isSel = viewMode === 'detail' && selected && acc.email.toLowerCase() === selected.email.toLowerCase();
-    const h = accountHealth(acc);
-    const liveMark = isActiveEmail(acc.email) ? '● ' : '';
-    const keyMark = acc.has_credential ? '<span class="cred-key" title="Đã lưu phiên OAuth — chuyển không cần trình duyệt">⚿</span>' : '';
+  const options = accounts.map(acc => {
+    const alias = acc.label && acc.label !== acc.email && acc.label !== acc.email.split('@')[0];
+    const status = isActiveEmail(acc.email) ? 'Đang dùng' : (acc.has_credential ? 'Đã lưu phiên' : 'Chưa lưu phiên');
     return `
-      <button class="pill ${isSel ? 'selected' : ''}" title="${esc(acc.email)}" onclick="selectAcc('${esc(acc.email)}')">
-        <span class="health-dot h-${h}"></span>
-        <span>${esc(acc.label || acc.email)}</span>
-        ${keyMark}
-        ${liveMark ? '<span style="color:var(--green);font-size:8px;">●</span>' : ''}
-      </button>
-    `;
+      <button class="account-option" ${acc === selected ? 'aria-current="true" autofocus' : ''}
+              title="${status}" data-email="${esc(acc.email)}" onclick="selectAcc(this.dataset.email)">
+        <span class="hdot h-${accountHealth(acc)}"></span>
+        <span class="account-address">${alias ? `<strong>${esc(acc.label)}</strong>` : ''}${esc(acc.email)}</span>
+        ${sessionIcon(acc)}${acc === selected ? svg('check', 'check') : ''}
+      </button>`;
   }).join('');
 
-  const comparePill = multi ? `
-    <button class="pill ${viewMode === 'compare' ? 'selected' : ''}" title="So sánh tất cả tài khoản" onclick="setView('compare')">
-      Tất cả (${accounts.length})
-    </button>
-  ` : '';
-
   return `
-    <div class="switcher-row">
-      <button class="nav-arrow" title="Chuyển nhanh tài khoản trước (Alt+←)" ${multi ? '' : 'disabled'} onclick="cycleAcc(-1)">‹</button>
-      <div class="account-pills">
-        ${pills}
-        ${comparePill}
-        <button class="pill add-pill" title="Đăng nhập & lưu thêm tài khoản Antigravity" ${state.is_auth_flow ? 'disabled' : ''} onclick="window.loginNewAccount()">+ Login</button>
+    <div class="switcher">
+      <button class="btn grow account-toggle" popovertarget="accountMenu" title="Chọn tài khoản · ${esc(selected.email)}">
+        <span class="hdot h-${accountHealth(selected)}"></span>
+        <span class="account-name">${esc(selected.label || selected.email)}</span>
+        ${sessionIcon(selected)}${svg('down', 'chevron')}
+      </button>
+      <div class="account-menu" id="accountMenu" popover role="group" aria-label="Chọn tài khoản"
+           onbeforetoggle="if (event.newState === 'open') this.style.setProperty('--menu-top', (this.parentElement.getBoundingClientRect().bottom + 5) + 'px')">
+        ${options}
       </div>
-      <button class="nav-arrow" title="Chuyển nhanh tài khoản tiếp (Alt+→)" ${multi ? '' : 'disabled'} onclick="cycleAcc(1)">›</button>
-    </div>
-  `;
+      ${accounts.length > 1 ? `<button class="btn icon ${viewMode === 'compare' ? 'primary' : ''}" title="So sánh ${accounts.length} tài khoản" aria-label="So sánh tất cả tài khoản" onclick="setView(viewMode === 'compare' ? 'detail' : 'compare')">${svg('grid')}</button>` : ''}
+      <button class="btn icon" title="Đăng nhập thêm tài khoản" aria-label="Thêm tài khoản" ${state.is_auth_flow ? 'disabled' : ''} onclick="window.loginNewAccount()">${svg('plus')}</button>
+    </div>`;
+}
+
+/* ---------- Account detail ---------- */
+function renderEmpty() {
+  return `
+    <div class="pane empty">
+      ${MARK}
+      <b>Chưa có tài khoản</b>
+      <p>Đăng nhập Google Antigravity qua agy CLI để theo dõi quota và credits.</p>
+      <button class="btn primary" ${state.is_auth_flow ? 'disabled' : ''} onclick="window.loginNewAccount()">${svg('login')}Đăng nhập</button>
+    </div>`;
+}
+
+function renderQuota(acc) {
+  if (!acc.groups || acc.groups.length === 0) {
+    return `<div class="pane muted">Chưa có dữ liệu quota cho tài khoản này.</div>`;
+  }
+  return acc.groups.map(g => {
+    const cells = orderedBuckets(g).map(b => {
+      const pct = pctFromFrac(b.remaining_fraction);
+      const lvl = levelClass(pct);
+      const cd = formatCountdown(b.reset_time);
+      return `
+        <div>
+          <div class="q-top">
+            <span class="q-pct c-${lvl}">${pct}<small>%</small></span>
+            <span class="q-win">${esc(windowLabel(b))}</span>
+          </div>
+          <div class="meter"><i class="f-${lvl}" style="width:${pct}%"></i></div>
+          <div class="q-reset ${cd && cd.ready ? 'ready' : ''}">${cd ? esc(cd.text) : '&nbsp;'}</div>
+        </div>`;
+    }).join('');
+    const models = g.description ? g.description.replace(/^Models within this group:\s*/i, '') : '';
+    return `
+      <div class="pane">
+        <div class="q-head">
+          <span class="q-title">${esc(g.name)}</span>
+          <span class="q-models" title="${esc(models)}">${esc(models)}</span>
+        </div>
+        <div class="cols">${cells}</div>
+      </div>`;
+  }).join('');
 }
 
 function renderAccountDetail(acc) {
-  if (!acc) {
-    return `
-      <div class="card empty">
-        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="1.6">
-          <path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z"/>
-        </svg>
-        <p>Chưa có tài khoản Antigravity nào được lưu. Bấm bên dưới để đăng nhập Google Antigravity qua agy CLI.</p>
-        <button class="btn btn-primary" ${state.is_auth_flow ? 'disabled' : ''} onclick="window.loginNewAccount()">
-          Đăng nhập Google Antigravity
-        </button>
-      </div>
-    `;
-  }
+  if (!acc) return renderEmpty();
 
   const live = isActiveEmail(acc.email);
-  const isEditing = editingEmail && editingEmail.toLowerCase() === acc.email.toLowerCase();
+  const email = esc(acc.email);
+  const editing = editingEmail && editingEmail.toLowerCase() === acc.email.toLowerCase();
 
-  const nameBlock = isEditing
-    ? `<input class="rename-input" id="renameInput" value="${esc(acc.label)}" onkeydown="handleRenameKey(event, '${esc(acc.email)}')" onblur="commitRename('${esc(acc.email)}')" />`
-    : `<span class="acc-label">${esc(acc.label || acc.email)}</span>`;
+  const name = editing
+    ? `<input class="rename" id="renameInput" value="${esc(acc.label)}" aria-label="Tên gợi nhớ" onkeydown="handleRenameKey(event, '${email}')" onblur="commitRename('${email}')" />`
+    : `<div class="who-name">
+         <span class="who-label">${esc(acc.label || acc.email)}</span>
+         <button class="mini" title="Đổi tên gợi nhớ" aria-label="Đổi tên gợi nhớ" onclick="startRename('${email}')">${svg('pencil')}</button>
+       </div>`;
 
-  const groupsHTML = (acc.groups && acc.groups.length > 0)
-    ? acc.groups.map(g => {
-        const bucketsHTML = (g.buckets || []).map(b => {
-          const pct = pctFromFrac(b.remaining_fraction);
-          const lvl = levelClass(pct);
-          const cd = formatCountdown(b.reset_time);
-          const cdHTML = cd ? `<span class="bucket-reset ${cd.ready ? 'ready' : ''}">${esc(cd.text)}</span>` : '';
-          return `
-            <div class="bucket">
-              <div class="bucket-top">
-                <span class="bucket-name">${esc(bucketLabel(b))}</span>
-                <div class="bucket-right">
-                  ${cdHTML}
-                  <span class="bucket-pct" style="color:${colorForLevel(lvl)}">${pct}%</span>
-                </div>
-              </div>
-              <div class="bar-track">
-                <div class="bar-fill fill-${lvl}" style="width:${pct}%"></div>
-              </div>
-            </div>
-          `;
-        }).join('');
-
-        const modelsNote = g.description
-          ? g.description.replace(/^Models within this group:\s*/i, '')
-          : '';
-
-        return `
-          <div class="group-card">
-            <div class="group-head">
-              <span class="group-title">
-                <span style="color:${g.name.includes('Gemini') ? '#38bdf8' : '#a78bfa'}">◆</span>
-                ${esc(g.name)}
-              </span>
-            </div>
-            ${modelsNote ? `<div class="group-models">${esc(modelsNote)}</div>` : ''}
-            ${bucketsHTML}
-          </div>
-        `;
-      }).join('')
-    : `<div class="card" style="color:var(--text-muted);text-align:center;padding:14px;">Chưa có dữ liệu quota cho tài khoản này.</div>`;
-
+  // Credits sit beside the name, and only when the plan has them.
   const credits = acc.credits || {};
-  const creditsCard = `
-    <div class="credits-card">
-      <div class="credits-left">
-        <span class="credits-label">AI Credits</span>
-        <span class="credits-val">${credits.available ? credits.remaining_credits.toLocaleString('vi-VN') : '—'}</span>
-        <span class="credits-sub">${credits.available ? 'Số dư AI Credits khả dụng' : 'Chưa đồng bộ hoặc gói không dùng credits'}</span>
-      </div>
-      ${credits.upgrade_uri ? `
-        <button class="btn btn-sm" onclick="window.openURL('${esc(credits.upgrade_uri)}')">Quản lý ↗</button>
-      ` : ''}
-    </div>
-  `;
+  let credit = '';
+  if (credits.available) {
+    const n = Number(credits.remaining_credits || 0).toLocaleString('vi-VN');
+    credit = credits.upgrade_uri
+      ? `<button class="credit" title="Mở trang quản lý AI Credits" onclick="window.openURL('${esc(credits.upgrade_uri)}')"><span class="credit-n">${n}</span><span class="credit-l">credits ↗</span></button>`
+      : `<div class="credit" title="Số dư AI Credits"><span class="credit-n">${n}</span><span class="credit-l">credits</span></div>`;
+  }
+
+  let actions, hint = '';
+  if (live) {
+    actions = `
+      <button class="btn primary grow" title="Cập nhật quota ngay (F5)" ${state.is_syncing ? 'disabled' : ''} onclick="window.syncNow()">${svg('sync', state.is_syncing ? 'spin' : '')}${state.is_syncing ? 'Đang đồng bộ' : 'Đồng bộ'}</button>
+      <button class="btn icon" title="Đăng xuất khỏi phiên agy" aria-label="Đăng xuất" onclick="window.logoutActive()">${svg('logout')}</button>`;
+  } else {
+    const asking = confirmRemove && confirmRemove.toLowerCase() === acc.email.toLowerCase();
+    actions = `
+      <button class="btn primary grow" title="${switchTip(acc)}" ${state.is_auth_flow ? 'disabled' : ''} onclick="window.switchAccountOAuth('${email}')">${svg(acc.has_credential ? 'swap' : 'login')}${acc.has_credential ? 'Chuyển ngay' : 'Đăng nhập & chuyển'}</button>
+      ${asking
+        ? `<button class="btn danger" title="Bấm lần nữa để xóa khỏi danh sách" onclick="removeAcc('${email}')">Xóa?</button>`
+        : `<button class="btn icon" title="Xóa tài khoản khỏi danh sách" aria-label="Xóa tài khoản" onclick="askRemove('${email}')">${svg('trash')}</button>`}`;
+    hint = `<div class="hint">${acc.has_credential
+      ? 'Đã lưu phiên · chuyển tức thì, không mở trình duyệt'
+      : 'Chưa lưu phiên · sẽ mở trình duyệt một lần'}</div>`;
+  }
 
   return `
-    <div class="card">
-      <div class="account-header">
-        <div class="acc-identity">
-          <div class="acc-name-row">
-            ${nameBlock}
-            <span class="badge ${live ? 'badge-live' : 'badge-cached'}">${live ? 'ĐANG DÙNG' : 'ĐÃ LƯU'}</span>
-          </div>
-          <div class="acc-email">${esc(acc.email)}</div>
-          <div class="acc-meta">Cập nhật: ${esc(formatRelativeTime(acc.last_synced))}${acc.auth_method ? ' · ' + esc(acc.auth_method) : ''}</div>
-        </div>
-        <div class="acc-actions">
-          <button class="icon-btn" title="Đổi tên gợi nhớ" onclick="startRename('${esc(acc.email)}')">
-            <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
-          </button>
-          ${live ? `
-            <button class="btn btn-sm btn-primary" title="Cập nhật quota live ngay (không cần đăng nhập lại)" ${state.is_syncing ? 'disabled' : ''} onclick="window.syncNow()">Đồng bộ</button>
-            <button class="icon-btn danger" title="Đăng xuất khỏi phiên agy" onclick="window.logoutActive()">
-              <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-            </button>
-          ` : `
-            <button class="icon-btn danger" title="Xóa tài khoản khỏi danh sách lưu" onclick="removeAcc('${esc(acc.email)}')">
-              <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
-            </button>
-          `}
-        </div>
+    <div class="pane">
+      <div class="who-row">
+        <div class="avatar ${live ? 'on' : ''}">${esc(initials(acc))}</div>
+        <div class="who">${name}<div class="who-mail" title="${email}">${email}</div></div>
+        ${credit}
       </div>
-      ${!live ? `
-        <div class="switch-callout">
-          <span>${acc.has_credential
-            ? 'Phiên đăng nhập đã lưu · chuyển tức thì, không mở trình duyệt'
-            : 'Chưa lưu phiên · sẽ mở trình duyệt đăng nhập một lần'}</span>
-          <button class="btn btn-sm btn-primary" title="${acc.has_credential
-            ? 'Khôi phục phiên OAuth đã lưu và đồng bộ quota thật (không mở trình duyệt)'
-            : 'Mở trình duyệt đăng nhập Google OAuth sang tài khoản này và đồng bộ quota thật'}" ${state.is_auth_flow ? 'disabled' : ''} onclick="window.switchAccountOAuth('${esc(acc.email)}')">
-            ${acc.has_credential ? 'Chuyển ngay ⇄' : 'Đăng nhập & chuyển ⇄'}
-          </button>
-        </div>
-      ` : ''}
+      <div class="actions">${actions}</div>
+      ${hint}
     </div>
-    ${groupsHTML}
-    ${creditsCard}
-  `;
+    ${renderQuota(acc)}`;
 }
 
+/* ---------- Compare ---------- */
 function renderCompareView() {
   const accounts = state.accounts || [];
-  if (accounts.length === 0) return renderAccountDetail(null);
+  if (accounts.length === 0) return renderEmpty();
 
   return accounts.map(acc => {
-    const live = isActiveEmail(acc.email);
-    const bars = (acc.groups || []).slice(0, 2).map(g => {
-      const b5 = (g.buckets || []).find(b => b.window === '5h') || (g.buckets || [])[0];
+    const email = esc(acc.email);
+    const meters = (acc.groups || []).slice(0, 2).map(g => {
+      const b5 = fiveHour(g);
       const bw = (g.buckets || []).find(b => b.window === 'weekly');
       const p5 = b5 ? pctFromFrac(b5.remaining_fraction) : 0;
-      const pw = bw ? pctFromFrac(bw.remaining_fraction) : null;
       const lvl = levelClass(p5);
       return `
-        <div class="mini-metric">
-          <div class="mini-metric-top">
+        <div>
+          <div class="mm-top">
             <span>${esc(shortGroupName(g.name))}</span>
-            <strong style="color:${colorForLevel(lvl)}">${p5}%${pw !== null ? ` / ${pw}%` : ''}</strong>
+            <span><b class="c-${lvl}">${p5}%</b>${bw ? ` · tuần ${pctFromFrac(bw.remaining_fraction)}%` : ''}</span>
           </div>
-          <div class="bar-track"><div class="bar-fill fill-${lvl}" style="width:${p5}%"></div></div>
-        </div>
-      `;
+          <div class="meter"><i class="f-${lvl}" style="width:${p5}%"></i></div>
+        </div>`;
     }).join('');
 
-    const creditStr = acc.credits && acc.credits.available ? `${acc.credits.remaining_credits} cr` : '';
+    const chip = isActiveEmail(acc.email)
+      ? `<span class="chip live">ĐANG DÙNG</span>`
+      : `<button class="chip act" title="${switchTip(acc)}" ${state.is_auth_flow ? 'disabled' : ''} onclick="event.stopPropagation(); window.switchAccountOAuth('${email}')">${acc.has_credential ? 'CHUYỂN' : 'ĐĂNG NHẬP'}</button>`;
+    const cr = acc.credits && acc.credits.available ? `${acc.credits.remaining_credits} cr` : '';
+
     return `
-      <div class="compare-item" onclick="selectAcc('${esc(acc.email)}')">
-        <div class="compare-top">
-          <div style="min-width:0;">
-            <strong style="font-size:12px;">${esc(acc.label || acc.email)}</strong>
-            <span class="badge ${live ? 'badge-live' : 'badge-cached'}" style="margin-left:5px;">${live ? 'LIVE' : 'CACHE'}</span>
-          </div>
-          <span style="font-size:10.5px;color:var(--text-dim);">${esc(creditStr || formatRelativeTime(acc.last_synced))}</span>
+      <div class="pane pick" title="Xem chi tiết ${email}" onclick="selectAcc('${email}')">
+        <div class="pick-top">
+          <span class="hdot h-${accountHealth(acc)}"></span>
+          <span class="pick-name">${esc(acc.label || acc.email)}</span>
+          ${cr ? `<span class="chip">${esc(cr)}</span>` : ''}
+          ${chip}
         </div>
-        <div class="compare-bars">${bars || '<span style="color:var(--text-dim);font-size:11px;">Chưa có quota</span>'}</div>
-      </div>
-    `;
+        ${meters ? `<div class="cols">${meters}</div>` : '<div class="muted">Chưa có quota</div>'}
+      </div>`;
   }).join('');
 }
 
+/* ---------- Settings ---------- */
 function renderSettingsView() {
   const s = state.settings || {};
+  const row = (title, desc, control) => `
+    <div class="set">
+      <div style="min-width:0;">
+        <div class="set-title">${title}</div>
+        <div class="set-desc">${desc}</div>
+      </div>
+      ${control}
+    </div>`;
+  const sw = (checked, fn, label) => `
+    <label class="switch">
+      <input type="checkbox" aria-label="${label}" ${checked ? 'checked' : ''} onchange="${fn}(this.checked)">
+      <span class="knob"></span>
+    </label>`;
+  const opt = (v, t) => `<option value="${v}" ${s.auto_refresh_minutes === v ? 'selected' : ''}>${t}</option>`;
+
   return `
-    <div style="display:flex;align-items:center;justify-content:space-between;">
-      <strong style="font-size:13px;">Cài đặt Widget</strong>
-      <button class="btn btn-sm" onclick="setView('detail')">← Quay lại</button>
+    <div class="view-head">
+      <b>Cài đặt</b>
+      <button class="btn sm" onclick="setView('detail')">${svg('back')}Quay lại</button>
     </div>
-    <div class="settings-list">
-      <div class="setting-row">
-        <div>
-          <div class="setting-title">Ghim trên cùng (Always on Top)</div>
-          <div class="setting-desc">Luôn nổi trên các cửa sổ khác</div>
-        </div>
-        <label class="switch">
-          <input type="checkbox" ${s.always_on_top ? 'checked' : ''} onchange="setSettingTopmost(this.checked)">
-          <span class="slider"></span>
-        </label>
-      </div>
-      <div class="setting-row">
-        <div>
-          <div class="setting-title">Khởi động cùng Windows</div>
-          <div class="setting-desc">Tự mở widget khi bật máy tính</div>
-        </div>
-        <label class="switch">
-          <input type="checkbox" ${s.launch_at_startup ? 'checked' : ''} onchange="setSettingStartup(this.checked)">
-          <span class="slider"></span>
-        </label>
-      </div>
-      <div class="setting-row">
-        <div>
-          <div class="setting-title">Nút × thu xuống khay thay vì tắt hẳn</div>
-          <div class="setting-desc">Bật: bấm × sẽ ẩn xuống khay · Tắt: bấm × sẽ tắt hẳn app</div>
-        </div>
-        <label class="switch">
-          <input type="checkbox" ${s.close_to_tray ? 'checked' : ''} onchange="setSettingCloseTray(this.checked)">
-          <span class="slider"></span>
-        </label>
-      </div>
-      <div class="setting-row">
-        <div>
-          <div class="setting-title">Tự động làm mới Quota</div>
-          <div class="setting-desc">Tần suất đồng bộ tài khoản đang đăng nhập</div>
-        </div>
-        <select class="ctrl-select" onchange="setSettingRefresh(Number(this.value))">
-          <option value="0" ${s.auto_refresh_minutes === 0 ? 'selected' : ''}>Tắt</option>
-          <option value="2" ${s.auto_refresh_minutes === 2 ? 'selected' : ''}>2 phút</option>
-          <option value="5" ${s.auto_refresh_minutes === 5 ? 'selected' : ''}>5 phút</option>
-          <option value="15" ${s.auto_refresh_minutes === 15 ? 'selected' : ''}>15 phút</option>
-        </select>
-      </div>
-      <div class="setting-row" style="flex-direction:column;align-items:flex-start;gap:3px;">
-        <div class="setting-title">Antigravity CLI (agy)</div>
-        <div class="setting-desc">
-          ${state.agy_installed
-            ? `Đã kết nối · v${esc(state.agy_version || '?')} · ${esc(state.agy_path)}`
-            : 'Chưa tìm thấy agy.exe trên máy'}
-        </div>
-      </div>
-      <button class="btn btn-danger" style="justify-content:center;padding:8px;" onclick="window.quitApp()">
-        ⏻ Tắt hẳn ứng dụng (Thoát)
-      </button>
+    <div class="pane rows">
+      ${row('Ghim trên cùng', 'Luôn nổi trên các cửa sổ khác', sw(s.always_on_top, 'setSettingTopmost', 'Ghim trên cùng'))}
+      ${row('Khởi động cùng Windows', 'Tự mở widget khi bật máy', sw(s.launch_at_startup, 'setSettingStartup', 'Khởi động cùng Windows'))}
+      ${row('Nút × ẩn xuống khay', 'Tắt: nút × sẽ thoát hẳn ứng dụng', sw(s.close_to_tray, 'setSettingCloseTray', 'Nút × ẩn xuống khay'))}
+      ${row('Tự động làm mới', 'Tần suất đồng bộ tài khoản đang dùng', `
+        <select class="pick-list" aria-label="Tần suất làm mới" onchange="setSettingRefresh(Number(this.value))">
+          ${opt(0, 'Tắt')}${opt(2, '2 phút')}${opt(5, '5 phút')}${opt(15, '15 phút')}
+        </select>`)}
+      ${row('Antigravity CLI', state.agy_installed
+        ? `v${esc(state.agy_version || '?')} · ${esc(state.agy_path)}`
+        : 'Chưa tìm thấy agy.exe trên máy', '')}
     </div>
-  `;
+    <div class="pair">
+      <button class="btn grow" onclick="window.minimizeWindow()">${svg('minus')}Thu xuống Taskbar</button>
+      <button class="btn grow danger" onclick="window.quitApp()">${svg('power')}Thoát</button>
+    </div>`;
 }
 
+/* ---------- Root ---------- */
 function render() {
   if (!state) return;
   const s = state.settings || {};
   const root = document.getElementById('app');
 
+  // Keep scroll positions across re-renders (the backend pushes state on every sync).
+  const prevBody = root.querySelector('.body');
+  const scrollTop = prevBody ? prevBody.scrollTop : 0;
+  const openMenu = root.querySelector('.account-menu:popover-open');
+  const menuScroll = openMenu?.scrollTop;
+  const focusedEmail = openMenu && document.activeElement.dataset.email;
+
+  // Play the entrance only when the view itself changes, never on a data refresh.
+  const enterKey = [s.compact_mode ? 'c' : 'f', viewMode, viewMode === 'detail' ? (state.selected_email || '') : ''].join('|');
+  if (enterKey !== lastEnterKey) root.dataset.enter = '1'; else delete root.dataset.enter;
+  lastEnterKey = enterKey;
+
+  root.classList.toggle('compact', !!s.compact_mode);
+
   if (s.compact_mode) {
-    root.innerHTML = renderTitleBar() + renderCompactBody();
+    root.innerHTML = renderBar() + renderCompactBody();
   } else {
-    let content = '';
+    let content;
     if (viewMode === 'settings') {
       content = renderSettingsView();
+    } else if ((state.accounts || []).length === 0) {
+      content = renderNotices() + renderEmpty();
     } else if (viewMode === 'compare') {
-      content = renderSwitcherBar() + renderCompareView();
+      content = renderNotices() + renderSwitcher() + renderCompareView();
     } else {
-      content = renderSwitcherBar() + renderAccountDetail(getSelectedAccount());
+      content = renderNotices() + renderSwitcher() + renderAccountDetail(getSelectedAccount());
     }
 
-    const autoText = s.auto_refresh_minutes > 0 ? `Auto ${s.auto_refresh_minutes}p` : 'Thủ công';
+    const acc = getSelectedAccount();
+    const auto = s.auto_refresh_minutes > 0 ? `tự động ${s.auto_refresh_minutes}p` : 'thủ công';
+    const left = acc && viewMode === 'detail'
+      ? `Cập nhật ${esc(formatRelativeTime(acc.last_synced))} · ${auto}`
+      : `Làm mới ${auto}`;
+
     root.innerHTML = `
-      ${renderTitleBar()}
-      <div class="body">
-        ${renderBanners()}
-        ${content}
-      </div>
-      <div class="footer">
-        <span>agy ${state.agy_installed ? 'v' + esc(state.agy_version || '') : 'chưa cài'} · ${autoText}</span>
-        <span>${(state.accounts || []).length} tài khoản · — Taskbar · ⌄ Khay · × ${s.close_to_tray ? 'Ẩn' : 'Tắt'}</span>
-      </div>
-    `;
+      ${renderBar()}
+      <div class="body"><div class="stack" id="stack">${content}</div></div>
+      <div class="foot">
+        <span>${left}</span>
+        <span>agy ${state.agy_installed ? 'v' + esc(state.agy_version || '') : 'chưa cài'}</span>
+      </div>`;
+  }
+
+  const body = root.querySelector('.body');
+  if (body) body.scrollTop = scrollTop;
+  const menu = root.querySelector('.account-menu');
+  if (menu && openMenu && !root.dataset.enter) {
+    menu.showPopover();
+    const focused = [...menu.children].find(item => item.dataset.email === focusedEmail);
+    focused?.focus({ preventScroll: true });
+    menu.scrollTop = menuScroll;
   }
 
   bindDrag();
+  fitWindowHeight();
   if (editingEmail) {
     const inp = document.getElementById('renameInput');
     if (inp) { inp.focus(); inp.select(); }
   }
+}
+
+// Size the window to its content so there is neither dead space nor a scrollbar.
+// Compact mode has a fixed size set by the backend.
+function fitWindowHeight() {
+  if (!state || (state.settings && state.settings.compact_mode)) { lastFitHeight = 0; return; }
+  if (typeof window.resizeHeight !== 'function') return;
+  const bar = document.querySelector('.bar');
+  const stack = document.getElementById('stack');
+  const foot = document.querySelector('.foot');
+  if (!bar || !stack || !foot) return;
+  const want = Math.round(bar.offsetHeight + stack.offsetHeight + 2 + foot.offsetHeight);
+  const h = Math.max(240, Math.min(640, want));
+  if (Math.abs(h - lastFitHeight) < 2) return;
+  lastFitHeight = h;
+  window.resizeHeight(h);
 }
 
 function bindDrag() {
@@ -1265,31 +1284,37 @@ function bindDrag() {
   };
 }
 
-// Actions
+/* ---------- Actions ---------- */
 async function selectAcc(email) {
+  document.querySelector('.account-menu:popover-open')?.hidePopover();
   viewMode = 'detail';
   editingEmail = null;
+  confirmRemove = null;
   state = await window.selectAccount(email);
   render();
 }
 async function cycleAcc(delta) {
   viewMode = 'detail';
   editingEmail = null;
+  confirmRemove = null;
   state = await window.cycleAccount(delta);
   render();
 }
 function setView(mode) {
   viewMode = mode;
   editingEmail = null;
+  confirmRemove = null;
   render();
 }
-function toggleSettings() {
-  viewMode = (viewMode === 'settings') ? 'detail' : 'settings';
+async function toggleSettings() {
   editingEmail = null;
-  render();
-}
-async function toggleTopmost() {
-  state = await window.setAlwaysOnTop(!state.settings.always_on_top);
+  if (state.settings && state.settings.compact_mode) {
+    // Settings need the full window: leave compact mode first.
+    viewMode = 'settings';
+    state = await window.setCompactMode(false);
+  } else {
+    viewMode = (viewMode === 'settings') ? 'detail' : 'settings';
+  }
   render();
 }
 async function toggleCompact() {
@@ -1298,35 +1323,20 @@ async function toggleCompact() {
   render();
 }
 function handleCloseClick() {
-  if (state.settings && state.settings.close_to_tray) {
-    window.hideToTray();
-  } else {
-    window.quitApp();
-  }
+  if (state.settings && state.settings.close_to_tray) window.hideToTray();
+  else window.quitApp();
 }
-async function setSettingTopmost(v) {
-  state = await window.setAlwaysOnTop(v);
-  render();
-}
-async function setSettingStartup(v) {
-  state = await window.setLaunchAtStartup(v);
-  render();
-}
-async function setSettingCloseTray(v) {
-  state = await window.setCloseToTray(v);
-  render();
-}
-async function setSettingRefresh(m) {
-  state = await window.setAutoRefresh(m);
-  render();
-}
+async function setSettingTopmost(v) { state = await window.setAlwaysOnTop(v); render(); }
+async function setSettingStartup(v) { state = await window.setLaunchAtStartup(v); render(); }
+async function setSettingCloseTray(v) { state = await window.setCloseToTray(v); render(); }
+async function setSettingRefresh(m) { state = await window.setAutoRefresh(m); render(); }
 function startRename(email) {
   editingEmail = email;
   render();
 }
 async function commitRename(email) {
   const inp = document.getElementById('renameInput');
-  if (!inp) return;
+  if (!inp || !editingEmail) return;
   const val = inp.value;
   editingEmail = null;
   state = await window.renameAccount(email, val);
@@ -1341,30 +1351,47 @@ function handleRenameKey(e, email) {
     render();
   }
 }
+// Removing an account drops its saved session, so it takes two presses.
+function askRemove(email) {
+  confirmRemove = email;
+  clearTimeout(confirmTimer);
+  confirmTimer = setTimeout(() => { confirmRemove = null; render(); }, 3500);
+  render();
+}
 async function removeAcc(email) {
+  clearTimeout(confirmTimer);
+  confirmRemove = null;
   state = await window.removeAccount(email);
   render();
 }
 
-// Keyboard shortcuts: Alt+Left / Alt+Right to fast-switch accounts, F5 to sync
+// Alt+Left / Alt+Right switch the account being viewed, F5 syncs.
 window.addEventListener('keydown', (e) => {
+  if (document.activeElement.matches('.account-option') && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+    e.preventDefault();
+    const item = document.activeElement;
+    const next = e.key === 'ArrowUp' ? item.previousElementSibling : item.nextElementSibling;
+    next?.focus();
+    return;
+  }
+  if (e.key === 'F5') { e.preventDefault(); window.syncNow(); return; }
+  if (editingEmail) return;
   if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); cycleAcc(-1); }
   if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); cycleAcc(1); }
-  if (e.key === 'F5') { e.preventDefault(); window.syncNow(); }
 });
 
-// Live push from Go backend
+// Live push from the Go backend. Do not rebuild the DOM under a rename in progress.
 window.__onAppState = (newState) => {
   state = newState;
+  if (editingEmail && document.activeElement && document.activeElement.id === 'renameInput') return;
   render();
 };
 
-// Re-render countdown timers every 30s without calling backend
+// Re-render countdowns every 30s without calling the backend.
 setInterval(() => {
   if (state && !editingEmail) render();
 }, 30000);
 
-// Initial load
 (async function init() {
   state = await window.getSnapshot();
   render();

@@ -13,7 +13,6 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/jchv/go-webview2"
 	"golang.org/x/sys/windows"
 )
 
@@ -24,18 +23,19 @@ const (
 	widgetWidthNormal   = 360
 	widgetHeightNormal  = 500
 	widgetWidthCompact  = 340
-	widgetHeightCompact = 152
+	widgetHeightCompact = 128
 )
 
 type App struct {
 	store *Store
 	agy   *AgyClient
-	wv    webview2.WebView
+	wv    *webHost
 	hwnd  uintptr
 	hicon uintptr
 
 	origWndProc uintptr
 	quitting    bool
+	glass       bool // Windows frosts what is behind the window
 
 	mu          sync.Mutex
 	isSyncing   bool
@@ -79,23 +79,11 @@ func main() {
 		initW, initH = widgetWidthCompact, widgetHeightCompact
 	}
 
-	wv := webview2.NewWithOptions(webview2.WebViewOptions{
-		Debug:     false,
-		AutoFocus: true,
-		DataPath:  filepath.Join(appDataDir(), "webview2"),
-		WindowOptions: webview2.WindowOptions{
-			Title:  windowTitleText,
-			Width:  uint(initW),
-			Height: uint(initH),
-			Center: false,
-		},
-	})
+	wv := newWebHost(windowTitleText)
 	if wv == nil {
 		return
 	}
-	defer wv.Destroy()
-
-	hwnd := uintptr(wv.Window())
+	hwnd := wv.hwnd
 	hicon := createAppIcon()
 	defer func() {
 		if hicon != 0 {
@@ -123,7 +111,16 @@ func main() {
 	cb := windows.NewCallback(appWndProc)
 	app.origWndProc = setWindowLongPtr(hwnd, gwlpWndProc, cb)
 
+	// The window is sized and on screen by now, which the WebView2 control needs.
+	if !wv.Embed(filepath.Join(appDataDir(), "webview2")) {
+		return
+	}
+	setWindowTopmost(hwnd, settings.AlwaysOnTop)
+	app.glass = enableGlassWindow(hwnd)
+
 	app.bindFunctions()
+	// Tell the page which material it is drawn on before its own script runs.
+	wv.Init(fmt.Sprintf("window.__glassWindow=%t;", app.glass))
 	wv.SetHtml(embeddedHTML)
 
 	// Initial sync + periodic auto-refresh loop

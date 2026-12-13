@@ -44,6 +44,7 @@ var (
 	procReleaseDC                     = modUser32.NewProc("ReleaseDC")
 	procCreateIconIndirect            = modUser32.NewProc("CreateIconIndirect")
 	procDestroyIcon                   = modUser32.NewProc("DestroyIcon")
+	procSetWindowCompositionAttribute = modUser32.NewProc("SetWindowCompositionAttribute")
 
 	procCreateDIBSection = modGdi32.NewProc("CreateDIBSection")
 	procCreateBitmap     = modGdi32.NewProc("CreateBitmap")
@@ -78,7 +79,6 @@ const (
 	swRestore  = 9
 
 	wsPopup       = 0x80000000
-	wsVisible     = 0x10000000
 	wsClipChild   = 0x02000000
 	wsMinimizeBox = 0x00020000
 	wsSysMenu     = 0x00080000
@@ -208,10 +208,11 @@ func getWorkArea() winRect {
 }
 
 func configureFramelessWidgetWindow(hwnd uintptr, hicon uintptr, logicalW, logicalH int, settings WidgetSettings) {
-	// Switch to frameless popup window that still supports minimize-to-taskbar
+	// Frameless popup that still supports minimize-to-taskbar. The window is still
+	// hidden here; ShowWindow below makes it visible, so WS_VISIBLE is not set by hand.
 	const gwlStyle = -16
 	const gwlExStyle = -20
-	style := uintptr(wsPopup | wsVisible | wsClipChild | wsMinimizeBox | wsSysMenu)
+	style := uintptr(wsPopup | wsClipChild | wsMinimizeBox | wsSysMenu)
 	setWindowLongPtr(hwnd, gwlStyle, style)
 
 	exStyle := getWindowLongPtr(hwnd, gwlExStyle)
@@ -221,7 +222,7 @@ func configureFramelessWidgetWindow(hwnd uintptr, hicon uintptr, logicalW, logic
 	// Windows 11 rounded corners + subtle border
 	cornerPref := uint32(dwmwcpRound)
 	_, _, _ = procDwmSetWindowAttribute.Call(hwnd, dwmwaWindowCornerPreference, uintptr(unsafe.Pointer(&cornerPref)), unsafe.Sizeof(cornerPref))
-	borderColor := uint32(0x00463228) // BGR subtle indigo-slate border
+	borderColor := uint32(0x006A3A0B) // BGR: match the #0B3A6A glass tint
 	_, _, _ = procDwmSetWindowAttribute.Call(hwnd, dwmwaBorderColor, uintptr(unsafe.Pointer(&borderColor)), unsafe.Sizeof(borderColor))
 
 	if hicon != 0 {
@@ -252,6 +253,13 @@ func configureFramelessWidgetWindow(hwnd uintptr, hicon uintptr, logicalW, logic
 		}
 		if y > int(wa.Bottom)-60 {
 			y = int(wa.Bottom) - physH - 20
+		}
+		// A position saved for a narrower window must not leave this one cut off.
+		if x+physW > int(wa.Right) {
+			x = int(wa.Right) - physW - int(12*scale)
+		}
+		if y+physH > int(wa.Bottom) {
+			y = int(wa.Bottom) - physH - int(12*scale)
 		}
 	}
 
@@ -306,11 +314,38 @@ func resizeWidgetWindow(hwnd uintptr, logicalW, logicalH int) {
 }
 
 func setWindowTopmost(hwnd uintptr, topmost bool) {
-	zOrder := hwndNoTopmost
+	const flags = swpNoMove | swpNoSize | swpNoActivate
+	// Asking for topmost directly is sometimes ignored (the call succeeds but
+	// WS_EX_TOPMOST never appears); dropping to non-topmost first makes it stick.
+	_, _, _ = procSetWindowPos.Call(hwnd, hwndNoTopmost, 0, 0, 0, 0, flags)
 	if topmost {
-		zOrder = hwndTopmost
+		_, _, _ = procSetWindowPos.Call(hwnd, hwndTopmost, 0, 0, 0, 0, flags)
 	}
-	_, _, _ = procSetWindowPos.Call(hwnd, zOrder, 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate)
+}
+
+type accentPolicy struct{ state, flags, gradientColor, animationID uint32 }
+
+type windowCompositionAttribData struct {
+	attrib uint32
+	data   unsafe.Pointer
+	size   uintptr
+}
+
+// enableGlassWindow asks Windows to blur whatever is behind the window, turning
+// the (already see-through) window into a sheet of frosted glass. It reports
+// false when the blur is unavailable; the page then draws its own backdrop.
+func enableGlassWindow(hwnd uintptr) bool {
+	if procSetWindowCompositionAttribute.Find() != nil {
+		return false
+	}
+	const (
+		wcaAccentPolicy        = 19
+		accentEnableBlurBehind = 3
+	)
+	policy := accentPolicy{state: accentEnableBlurBehind}
+	data := windowCompositionAttribData{attrib: wcaAccentPolicy, data: unsafe.Pointer(&policy), size: unsafe.Sizeof(policy)}
+	ok, _, _ := procSetWindowCompositionAttribute.Call(hwnd, uintptr(unsafe.Pointer(&data)))
+	return ok != 0
 }
 
 func startNativeDrag(hwnd uintptr) {

@@ -11,3 +11,4 @@ state.json
 .idea/
 Thumbs.db
 desktop.ini
+.tmp/
