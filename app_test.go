@@ -68,6 +68,19 @@ func TestExtractJSONObject(t *testing.T) {
 	}
 }
 
+func TestAgyCommandEnvDisablesAutoUpdate(t *testing.T) {
+	env := agyCommandEnv([]string{"PATH=C:\\Windows", "agy_cli_disable_auto_update=false", "FOO=bar"})
+	var matches []string
+	for _, kv := range env {
+		if k, _, ok := strings.Cut(kv, "="); ok && strings.EqualFold(k, "AGY_CLI_DISABLE_AUTO_UPDATE") {
+			matches = append(matches, kv)
+		}
+	}
+	if len(matches) != 1 || matches[0] != "AGY_CLI_DISABLE_AUTO_UPDATE=true" {
+		t.Fatalf("expected single AGY_CLI_DISABLE_AUTO_UPDATE=true entry, got %v", matches)
+	}
+}
+
 func TestStoreCredentialPersistence(t *testing.T) {
 	tmp := t.TempDir()
 	s := &Store{

@@ -79,6 +79,7 @@ func (c *AgyClient) run(ctx context.Context, args ...string) (string, error) {
 	}
 
 	cmd := exec.CommandContext(ctx, c.binPath, args...)
+	cmd.Env = agyCommandEnv(os.Environ())
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		HideWindow:    true,
 		CreationFlags: createNoWindow,
@@ -215,6 +216,22 @@ func (c *AgyClient) Logout(ctx context.Context) error {
 func (c *AgyClient) Login(ctx context.Context) error {
 	_, err := c.run(ctx, "login")
 	return err
+}
+
+// agyCommandEnv disables agy's detached background self-updater for widget
+// subprocesses. On Windows 11 with Windows Terminal as the default terminal,
+// that detached updater spawns a grandchild agy.exe that flashes a visible
+// terminal window even when the parent agy process runs with CREATE_NO_WINDOW.
+// Interactive `agy` sessions outside the widget still auto-update normally.
+func agyCommandEnv(base []string) []string {
+	out := make([]string, 0, len(base)+1)
+	for _, kv := range base {
+		if k, _, ok := strings.Cut(kv, "="); ok && strings.EqualFold(k, "AGY_CLI_DISABLE_AUTO_UPDATE") {
+			continue
+		}
+		out = append(out, kv)
+	}
+	return append(out, "AGY_CLI_DISABLE_AUTO_UPDATE=true")
 }
 
 // extractJSONObject locates the JSON payload even if CLI printed warnings before it.
