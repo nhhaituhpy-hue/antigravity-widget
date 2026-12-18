@@ -12,7 +12,10 @@ import (
 // agy CLI stores its Google OAuth token in Windows Credential Manager under this
 // target name (see keyring.go inside the agy binary). Saving that blob per
 // account lets us switch sessions without the browser OAuth flow.
-const agyCredTarget = "gemini:antigravity"
+// Google Antigravity renamed the target in the "unified" OAuth storage change
+// (agy >= 1.5.30): "gemini:antigravity" -> "gemini:antigravity-unified".
+const agyCredTarget = "gemini:antigravity-unified"
+const agyCredUser = "antigravity-unified"
 
 const (
 	credTypeGeneric         = 1
@@ -96,7 +99,7 @@ func writeAgyCredential(blob []byte) error {
 	if err != nil {
 		return err
 	}
-	user, err := syscall.UTF16PtrFromString("antigravity")
+	user, err := syscall.UTF16PtrFromString(agyCredUser)
 	if err != nil {
 		return err
 	}
@@ -205,4 +208,25 @@ func credentialEmail(blob []byte) string {
 		return ""
 	}
 	return payload.Email
+}
+
+// ensureUnifiedFlag normalizes a saved blob to the current "unified" credential
+// shape. Blobs captured before the Antigravity OAuth storage change carry no
+// "unified" marker; the newer CLI reader expects it, so add it when replaying a
+// legacy blob. Returns the original bytes untouched when the marker is already
+// present or the blob is not JSON.
+func ensureUnifiedFlag(blob []byte) []byte {
+	var m map[string]any
+	if err := json.Unmarshal(blob, &m); err != nil {
+		return blob
+	}
+	if _, ok := m["unified"]; ok {
+		return blob
+	}
+	m["unified"] = true
+	out, err := json.Marshal(m)
+	if err != nil {
+		return blob
+	}
+	return out
 }

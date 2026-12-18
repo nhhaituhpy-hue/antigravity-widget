@@ -534,6 +534,7 @@ func (a *App) switchToStoredCredential(ctx context.Context, email string) bool {
 	if err != nil || len(blob) == 0 {
 		return false
 	}
+	blob = ensureUnifiedFlag(blob)
 	if got := credentialEmail(blob); got != "" && !strings.EqualFold(got, email) {
 		return false
 	}
